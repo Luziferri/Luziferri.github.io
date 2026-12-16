@@ -16,9 +16,14 @@ export type Repo = {
 export async function getRepos(): Promise<Repo[]> {
   const res = await fetch(
     `https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=pushed`,
-    { headers: { Accept: "application/vnd.github+json" } },
+    {
+      headers: {
+        Accept: "application/vnd.github+json",
+        ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
+      },
+    },
   );
   if (!res.ok) return [];
   const repos: Repo[] = await res.json();
-  return repos.filter((r) => !r.fork && r.name !== GITHUB_USER);
+  return repos.filter((r) => !r.fork && r.name !== GITHUB_USER && !r.name.endsWith(".github.io"));
 }
