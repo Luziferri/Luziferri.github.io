@@ -12,7 +12,7 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: "Ricardo — apps para o Mac, o telemóvel e o browser",
+  title: "Ricardo — software para Mac, Windows, mobile e web",
   description: "Portfólio de Ricardo (Luziferri): Snowglade, Pocketbook, LectureNote, ERP Stock, Poké Idle e FloatPNG.",
 };
 

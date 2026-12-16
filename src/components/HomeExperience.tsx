@@ -426,8 +426,8 @@ export default function HomeExperience({ items }: { items: Item[] }) {
         <div ref={ui} className="pointer-events-none sticky top-0 z-10 h-svh">
           <div ref={intro} className="pointer-events-auto absolute left-[var(--margin)] right-[var(--margin)] top-[calc(var(--margin)+52px)]">
             <div className="overflow-hidden">
-              <h1 data-intro className="text-[length:clamp(2.25rem,1.2rem+2.6vw,3.5rem)] font-semibold leading-[1] tracking-[-0.03em] md:whitespace-nowrap">
-                {t("Software para Mac, mobile e web.", "Software for Mac, mobile and web.")}
+              <h1 data-intro className="text-[length:clamp(1.75rem,1rem+2.9vw,3.5rem)] font-semibold leading-[1] tracking-[-0.03em] xl:whitespace-nowrap">
+                {t("Software para Mac, Windows, mobile e web.", "Software for Mac, Windows, mobile and web.")}
               </h1>
             </div>
             <div className="overflow-hidden">
