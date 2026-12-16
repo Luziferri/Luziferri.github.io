@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
+import { gsap } from "gsap";
+import { useGSAP } from "@gsap/react";
 import { useT } from "@/lib/i18n";
 import { FadeUp, ScrubWords, SplitReveal, Wipe } from "./Motion";
 import type { Repo } from "@/lib/github";
@@ -48,10 +51,26 @@ const SERVICES: Service[] = [
 
 export default function About({ others, total }: { others: Repo[]; total: number }) {
   const t = useT();
+  const card = useRef<HTMLDivElement>(null);
+  // arrives from the gallery as a rounded card that grows to the full page (scroll-linked, so the header link plays it too)
+  useGSAP(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = card.current!;
+    gsap.fromTo(
+      el,
+      { scale: 0.84, borderRadius: 56, yPercent: 0 },
+      { scale: 1, borderRadius: 0, ease: "none", transformOrigin: "50% 0%", scrollTrigger: { trigger: el, start: "top bottom", end: "top 8%", scrub: true } },
+    );
+    gsap.fromTo(
+      el.querySelector("#sobre"),
+      { yPercent: 6, opacity: 0.4 },
+      { yPercent: 0, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "top 10%", scrub: true } },
+    );
+  });
   const contact = CONTACT.email ? `mailto:${CONTACT.email}` : CONTACT.github;
 
   return (
-    <div className="relative z-20 bg-[var(--bg)]">
+    <div ref={card} className="relative z-20 overflow-clip bg-[var(--surface)]" style={{ transformOrigin: "50% 0%" }}>
       {/* about: statement left, the person right, then the facts across the page */}
       <section id="sobre" aria-labelledby="sobre-h" className="px-[var(--margin)] pb-[clamp(96px,12vw,200px)] pt-[clamp(120px,14vw,220px)]">
         <div className="grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-[var(--margin)]">
@@ -90,7 +109,7 @@ export default function About({ others, total }: { others: Repo[]; total: number
             ["4", t("plataformas: macOS, Windows, Android e browser", "platforms: macOS, Windows, Android and the browser")],
             ["100%", t("do código aberto no GitHub", "of the code open on GitHub")],
           ].map(([n, label]) => (
-            <div key={label} className="bg-[var(--surface)] p-[clamp(20px,2.4vw,36px)]">
+            <div key={label} className="bg-[var(--bg)] p-[clamp(20px,2.4vw,36px)]">
               <p className="display text-[length:clamp(3rem,2rem+4vw,6.5rem)] leading-[0.85]">{n}</p>
               <p className="mt-4 max-w-[24ch] leading-[1.4]">{label}</p>
             </div>
@@ -126,7 +145,7 @@ export default function About({ others, total }: { others: Repo[]; total: number
       </section>
 
       {/* services: one row per kind of work, each pointing at the project that proves it */}
-      <section id="servicos" aria-labelledby="servicos-h" className="bg-[var(--surface)] px-[var(--margin)] py-[clamp(96px,12vw,200px)]">
+      <section id="servicos" aria-labelledby="servicos-h" className="bg-[var(--bg)] px-[var(--margin)] py-[clamp(96px,12vw,200px)]">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-[var(--margin)]">
           <div className="lg:sticky lg:top-[clamp(96px,10vw,140px)] lg:self-start">
             <SplitReveal as="h2" id="servicos-h" onScroll text={t("O que faço", "What I do")} className="text-[length:var(--step-head)] font-semibold leading-[0.95] tracking-[-0.03em]" />
@@ -138,7 +157,7 @@ export default function About({ others, total }: { others: Repo[]; total: number
             {SERVICES.map((s) => {
               const [title, text] = t(s.pt, s.en);
               return (
-                <li key={s.stack} className="group -mx-4 px-4 py-7 transition-colors duration-300 hover:bg-[var(--bg)] md:py-9">
+                <li key={s.stack} className="group -mx-4 px-4 py-7 transition-colors duration-300 hover:bg-[var(--surface)] md:py-9">
                   <FadeUp className="grid gap-3 md:grid-cols-[1fr_1fr] md:gap-8">
                     <h3 className="text-[length:var(--step-lead)] leading-[1.1]">{title}</h3>
                     <div className="flex flex-col gap-3">
@@ -165,7 +184,7 @@ export default function About({ others, total }: { others: Repo[]; total: number
           <SplitReveal as="h2" id="mais-h" onScroll text={t("Mais no GitHub", "More on GitHub")} className="text-[length:var(--step-lead)]" />
           <FadeUp className="mt-8 grid gap-x-[var(--margin)] sm:grid-cols-2">
             {others.map((r) => (
-              <a key={r.name} href={r.html_url} className="group mb-2 flex items-baseline justify-between gap-6 bg-[var(--surface)] px-5 py-4 transition-colors hover:bg-[var(--ink)] hover:text-[var(--bg)]">
+              <a key={r.name} href={r.html_url} className="group mb-2 flex items-baseline justify-between gap-6 bg-[var(--bg)] px-5 py-4 transition-colors hover:bg-[var(--ink)] hover:text-[var(--bg)]">
                 <span className="font-semibold">{r.name}</span>
                 <span className="truncate text-[length:var(--step-small)] opacity-70">{r.description ?? r.language ?? ""}</span>
               </a>

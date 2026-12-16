@@ -50,12 +50,15 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   // first open of the site: the loader (Intro) holds the ring back and hands over with `playIn`
   const [showIntro] = useState(introPending);
 
+  const returnTo = useRef(-1); // set while coming back from a project
+
   // --- scroll -> gallery progress, canvas fade
   useEffect(() => {
     state.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     let last = -1;
     let offscreen = false;
+    let exiting = false;
     const geom = () => {
       const el = section.current!;
       const top = el.offsetTop;
@@ -82,6 +85,16 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       if (stage.current) {
         const past = Math.min(1, Math.max(0, (window.scrollY - (top + span)) / (window.innerHeight * 0.6)));
         stage.current.style.opacity = String(1 - past);
+        // leaving for "Sobre": the camera pulls back at speed (streaks + warp) while the ring shrinks into the dark
+        const k = Math.min(1, Math.max(0, (window.scrollY - (top + span)) / window.innerHeight));
+        const s = state.current;
+        if (!s.reduced && s.leaving < 0 && returnTo.current < 0 && (k > 0 || exiting)) {
+          exiting = k > 0;
+          const e = k * k * (3 - 2 * k);
+          s.dive = -1.1 * e;
+          stage.current.style.transform = e > 0 ? `scale(${1 - 0.12 * e})` : "";
+          if (ui.current) ui.current.style.opacity = String(1 - Math.min(1, k * 1.8));
+        }
         stage.current.style.visibility = past >= 1 ? "hidden" : "visible";
         if ((past >= 1) !== offscreen) {
           offscreen = past >= 1;
@@ -222,7 +235,6 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   }, [n]);
 
   // --- coming back from a project: start inside its panel (cover full screen), then pull back out
-  const returnTo = useRef(-1);
   useLayoutEffect(() => {
     const from = sessionStorage.getItem("gallery-from");
     sessionStorage.removeItem("gallery-from");
