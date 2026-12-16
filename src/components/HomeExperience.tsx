@@ -146,7 +146,11 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       if (released && b.t >= 1) gsap.ticker.remove(tick);
     };
     gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      // React may run this effect again (Strict Mode): hand the pull-back to the next run instead of losing it
+      if (!released) (window as unknown as { __backDive?: typeof b }).__backDive = b;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -218,7 +222,18 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       // no WebGL: grow a copy of the cover from where it was to the whole screen
       const r = rect ?? new DOMRect(window.innerWidth * 0.2, window.innerHeight * 0.2, window.innerWidth * 0.6, window.innerHeight * 0.6);
       gsap.set(el, { display: "block", opacity: 1, left: r.left, top: r.top, width: r.width, height: r.height });
-      gsap.to(el, { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight, duration: 1.05, ease: "expo.inOut", onComplete: () => router.push(href) });
+      gsap.to(el, {
+        left: 0,
+        top: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        duration: 1.05,
+        ease: "expo.inOut",
+        onComplete: () => {
+          placeBox(standIn(item.cover), { x: 0, y: 0, w: innerWidth, h: innerHeight });
+          router.push(href);
+        },
+      });
       return;
     }
     // camera dive: a short wind-up, then it accelerates straight into the panel until it fills the screen
@@ -229,7 +244,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
           const bridge = standIn(item.cover);
           placeBox(bridge, panelBox(1, innerWidth, innerHeight));
           router.push(href);
-          gsap.to(bridge, { opacity: 0, duration: 0.4, delay: 0.35, ease: "power1.out", onComplete: () => bridge.remove() });
+          // the project page takes the bridge over and moves it onto its own cover (see ProjectView)
         },
       })
       .to(s, { dive: -0.09, duration: 0.45, ease: "power2.out" })

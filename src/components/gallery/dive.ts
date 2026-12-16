@@ -101,3 +101,33 @@ export const placeBox = (el: HTMLElement, b: Box) => {
   const box = el.querySelector<HTMLElement>("[data-box]")!;
   Object.assign(box.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 };
+
+/** the project page takes over the stand-in left by the previous page: it moves from where it is onto `target`, then goes */
+export const landStandIn = (target: HTMLElement, img: HTMLElement | null): (() => void) | null => {
+  const el = document.getElementById("back-clone");
+  if (!el) return null;
+  const box = el.querySelector<HTMLElement>("[data-box]")!;
+  const field = el.querySelector<HTMLElement>("[data-field]")!;
+  const from: Box = { x: box.offsetLeft, y: box.offsetTop, w: box.offsetWidth, h: box.offsetHeight };
+  const k = { t: 0 };
+  if (img) gsap.set(img, { opacity: 0 });
+  const follow = () => {
+    const r = target.getBoundingClientRect();
+    const m = k.t;
+    placeBox(el, { x: from.x + (r.left - from.x) * m, y: from.y + (r.top - from.y) * m, w: from.w + (r.width - from.w) * m, h: from.h + (r.height - from.h) * m });
+  };
+  gsap.ticker.add(follow);
+  gsap.to(field, { opacity: 0, duration: 0.6, ease: "power1.out" });
+  gsap.to(k, {
+    t: 1,
+    duration: 1.3,
+    ease: "expo.inOut",
+    delay: 0.1,
+    onComplete: () => {
+      gsap.ticker.remove(follow);
+      if (img) gsap.set(img, { opacity: 1 });
+      gsap.to(el, { opacity: 0, duration: 0.25, ease: "power1.out", onComplete: () => el.remove() });
+    },
+  });
+  return () => gsap.ticker.remove(follow);
+};

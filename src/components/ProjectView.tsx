@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { BASE, type Media, type Project } from "@/data/projects";
-import { backBox, placeBox, standIn, startBackDive } from "./gallery/dive";
+import { backBox, landStandIn, placeBox, standIn, startBackDive } from "./gallery/dive";
 import { FadeUp, SplitReveal, Wipe } from "./Motion";
 import LoopVideo from "./LoopVideo";
 
@@ -38,10 +38,17 @@ export default function ProjectView({ project: p, others }: { project: Project; 
 
   useGSAP(() => {
     window.scrollTo(0, 0);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Picks up where the gallery's full-screen transition ends: the picture fills the screen, then makes room for the title.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.getElementById("back-clone")?.remove();
+      return;
+    }
+    // Picks up where the previous page's full-screen transition ends: the picture fills the screen, then makes room for the title.
     gsap.fromTo(hero.current, { minHeight: "92svh" }, { minHeight: "50svh", duration: 1.3, ease: "expo.inOut", delay: 0.1, clearProps: "minHeight" });
-    gsap.fromTo(hero.current!.querySelector("img"), { scale: 1.12 }, { scale: 1, duration: 1.8, ease: "expo.out" });
+    const img = hero.current!.querySelector("img");
+    // the full-screen picture left by the gallery (or another project) glides onto this cover instead of fading over it
+    const stop = landStandIn(hero.current!, img);
+    if (!stop) gsap.fromTo(img, { scale: 1.12 }, { scale: 1, duration: 1.8, ease: "expo.out" });
+    return () => stop?.();
   });
 
   const router = useRouter();
@@ -116,8 +123,9 @@ export default function ProjectView({ project: p, others }: { project: Project; 
       duration: 1,
       ease: "expo.inOut",
       onComplete: () => {
+        placeBox(standIn(clone.getAttribute("src") ?? ""), { x: 0, y: 0, w: innerWidth, h: innerHeight });
+        clone.remove();
         router.push(`/projetos/${slug}/`);
-        setTimeout(() => clone.remove(), 600);
       },
     });
   };
