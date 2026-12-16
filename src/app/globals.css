@@ -105,3 +105,28 @@ html.has-cursor button {
 .title-fit {
   font-size: min(var(--step-mega), 9.4vw);
 }
+
+/* while dragging the gallery the cursor ring tightens around the dot */
+html.is-dragging .cursor-ring {
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+}
+
+.nav-arrow {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  transition: border-color 0.3s, background-color 0.3s, color 0.3s, opacity 0.3s;
+}
+.nav-arrow:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.nav-arrow:disabled {
+  opacity: 0.3;
+}

@@ -95,6 +95,132 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     };
   }, [n]);
 
+  // --- navigation: the ring turns horizontally, so it also answers to horizontal gestures
+  // (drag, trackpad swipe, arrow keys). Scroll stays the single source of truth: every gesture moves the scroll.
+  type LenisLike = { scrollTo: (y: number, o?: object) => void; targetScroll: number };
+  const lenisOf = () => (window as unknown as { lenis?: LenisLike }).lenis;
+  const step = () => {
+    const sec = section.current!;
+    return (sec.offsetHeight - window.innerHeight) / Math.max(1, n - 1);
+  };
+  const goTo = (i: number) => {
+    const k = Math.max(0, Math.min(n - 1, i));
+    const y = section.current!.offsetTop + step() * k;
+    const l = lenisOf();
+    if (l) l.scrollTo(y, { duration: 1.1, easing: (x: number) => 1 - Math.pow(1 - x, 4), force: true });
+    else window.scrollTo({ top: y, behavior: state.current.reduced ? "auto" : "smooth" });
+  };
+  const goToRef = useRef(goTo);
+  const label = useRef("");
+  const dragLabel = t("Arrastar", "Drag");
+  useLayoutEffect(() => {
+    goToRef.current = goTo;
+    label.current = dragLabel;
+  });
+  const dragged = useRef(false);
+  const inStage = useRef(false);
+
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const inGallery = () => {
+      const sec = section.current;
+      return !!sec && window.scrollY < sec.offsetTop + sec.offsetHeight - window.innerHeight * 0.5;
+    };
+    const scrollNow = () => lenisOf()?.targetScroll ?? window.scrollY;
+    const setScroll = (y: number) => {
+      const l = lenisOf();
+      if (l) l.scrollTo(y, { immediate: true, force: true });
+      else window.scrollTo(0, y);
+    };
+    // where the ring settles after a gesture: the nearest project, nudged in the direction it was thrown
+    const settle = (dir: number) => goToRef.current(Math.round(state.current.progress + dir * 0.28));
+
+    // drag (mouse, pen, touch): a drag across ~40% of the screen moves one project
+    let down: { x: number; y: number; scroll: number; id: number } | null = null;
+    let lastDx = 0;
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 || state.current.leaving >= 0) return;
+      down = { x: e.clientX, y: e.clientY, scroll: scrollNow(), id: e.pointerId };
+      lastDx = 0;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down || e.pointerId !== down.id) return;
+      const dx = e.clientX - down.x;
+      if (!dragged.current) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - down.y)) return;
+        dragged.current = true;
+        el.setPointerCapture(e.pointerId);
+        document.documentElement.classList.add("is-dragging");
+      }
+      lastDx = dx;
+      setScroll(down.scroll - dx * (step() / (window.innerWidth * 0.4)));
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!down || e.pointerId !== down.id) return;
+      down = null;
+      if (!dragged.current) return;
+      document.documentElement.classList.remove("is-dragging");
+      settle(lastDx < 0 ? 1 : -1);
+      // the click that ends a drag must not open a project
+      window.setTimeout(() => (dragged.current = false), 0);
+    };
+
+    // trackpad / horizontal wheel: sideways swipes turn the ring too, then it settles on a project
+    let idle = 0;
+    let swipeDir = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!inGallery() || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 1) return;
+      e.preventDefault();
+      swipeDir = Math.sign(e.deltaX);
+      setScroll(Math.max(section.current!.offsetTop, scrollNow() + e.deltaX * (step() / (window.innerWidth * 0.5))));
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => settle(swipeDir), 140);
+    };
+
+    // arrow keys
+    const onKey = (e: KeyboardEvent) => {
+      if (!inGallery() || e.altKey || e.metaKey || e.ctrlKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        goToRef.current(Math.round(state.current.progress) + (e.key === "ArrowRight" ? 1 : -1));
+      }
+    };
+
+    // the cursor says "Drag" over the ring, "View" over a panel
+    const enter = () => {
+      inStage.current = true;
+      if (state.current.hover < 0) window.dispatchEvent(new CustomEvent("cursor", { detail: label.current }));
+    };
+    const leave = () => {
+      inStage.current = false;
+      if (state.current.hover < 0) window.dispatchEvent(new CustomEvent("cursor", { detail: "" }));
+    };
+
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    el.addEventListener("pointerenter", enter);
+    el.addEventListener("pointerleave", leave);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("pointerenter", enter);
+      el.removeEventListener("pointerleave", leave);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
+      window.clearTimeout(idle);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+
   // --- coming back from a project: start inside its panel (cover full screen), then pull back out
   const returnTo = useRef(-1);
   useLayoutEffect(() => {
@@ -203,12 +329,12 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   const hover = (i: number) => {
     state.current.hover = i;
     document.body.style.cursor = i >= 0 ? "pointer" : "";
-    window.dispatchEvent(new CustomEvent("cursor", { detail: i >= 0 ? t("Ver", "View") : "" }));
+    window.dispatchEvent(new CustomEvent("cursor", { detail: i >= 0 ? t("Ver", "View") : inStage.current ? label.current : "" }));
   };
 
   const open = (i: number, rect?: DOMRect) => {
     const s = state.current;
-    if (s.leaving >= 0) return;
+    if (s.leaving >= 0 || dragged.current) return;
     const item = items[i];
     const href = `/projetos/${item.slug}/`;
     if (s.reduced) return router.push(href);
@@ -290,7 +416,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       </div>
 
       <section id="projetos" ref={section} aria-label={t("Projetos", "Work")} style={{ height: `${n * 85 + 15}svh` }} className="relative">
-        <div ref={stage} className="fixed inset-0 z-0">
+        <div ref={stage} className="fixed inset-0 z-0 touch-pan-y select-none">
           {webgl && <Gallery covers={items.map((p) => p.cover)} colors={items.map((p) => p.color)} onReady={() => {
                 readyRef.current = true;
                 setReady(true);
@@ -324,6 +450,17 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
           <div className="absolute bottom-[var(--margin)] left-[var(--margin)] right-[var(--margin)] flex items-end justify-between gap-6">
             <div className="min-w-0">
+              {/* phones: where you are in the ring, and that it swipes */}
+              <div data-intro className="pointer-events-auto mb-4 flex items-center gap-3 md:hidden">
+                <div className="flex items-center">
+                  {items.map((p, i) => (
+                    <button key={p.slug} type="button" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === active ? "true" : undefined} className="px-[3px] py-3">
+                      <span className={`block h-[2px] rounded-full transition-all duration-500 ${i === active ? "w-8 bg-[var(--ink)]" : "w-3 bg-[var(--muted)] opacity-50"}`} />
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[length:var(--step-small)] text-[var(--muted)]">{t("Desliza para o lado", "Swipe sideways")}</span>
+              </div>
               <div className="overflow-hidden">
                 <p data-intro className="mb-3 flex gap-4 text-[length:var(--step-small)] text-[var(--muted)]">
                   <span>{current.kind}</span>
@@ -378,8 +515,15 @@ export default function HomeExperience({ items }: { items: Item[] }) {
                   <li key={p.slug}>
                     <Link
                       href={`/projetos/${p.slug}/`}
-                      className={`transition-colors hover:text-[var(--ink)] ${i === active ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}
+                      aria-current={i === active ? "true" : undefined}
+                      className={`group/i inline-flex items-center gap-2 transition-colors hover:text-[var(--ink)] ${i === active ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (i === active) open(i);
+                        else goTo(i);
+                      }}
                     >
+                      <span aria-hidden className={`h-px bg-current transition-all duration-500 ${i === active ? "w-6" : "w-0 group-hover/i:w-3"}`} />
                       {p.name}
                     </Link>
                   </li>
@@ -388,9 +532,28 @@ export default function HomeExperience({ items }: { items: Item[] }) {
             </div>
           </div>
 
-          <p data-intro className="absolute bottom-[var(--margin)] left-1/2 hidden -translate-x-1/2 text-[length:var(--step-small)] text-[var(--muted)] md:block">
-            {t("Faz scroll ou clica numa imagem", "Scroll or click an image")}
-          </p>
+          <div data-intro className="absolute bottom-[var(--margin)] left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 md:flex">
+            <div className="pointer-events-auto flex items-center gap-4">
+              <button type="button" onClick={() => goTo(active - 1)} disabled={active === 0} aria-label={t("Projeto anterior", "Previous project")} className="nav-arrow">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M10 3 5 8l5 5" />
+                </svg>
+              </button>
+              <div className="flex items-center">
+                {items.map((p, i) => (
+                  <button key={p.slug} type="button" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === active ? "true" : undefined} className="group/s px-[3px] py-3">
+                    <span className={`block h-[2px] rounded-full transition-all duration-500 ${i === active ? "w-10 bg-[var(--ink)]" : "w-4 bg-[var(--muted)] opacity-50 group-hover/s:opacity-100"}`} />
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => goTo(active + 1)} disabled={active === n - 1} aria-label={t("Próximo projeto", "Next project")} className="nav-arrow">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="m6 3 5 5-5 5" />
+                </svg>
+              </button>
+            </div>
+            <p className="text-[length:var(--step-small)] text-[var(--muted)]">{t("Arrasta, faz scroll ou usa as setas", "Drag, scroll or use the arrow keys")}</p>
+          </div>
         </div>
       </section>
     </>
