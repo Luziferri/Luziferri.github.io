@@ -74,12 +74,14 @@ html.has-cursor button {
 }
 
 .link {
-  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; /* taste-skill-ignore: underline drawn with a 1px solid fill */
-  transition: background-size 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  transition: color 0.3s, text-underline-offset 0.3s;
 }
 .link:hover {
-  background-size: 0% 1px;
-  background-position: 100% 100%;
+  color: var(--accent);
+  text-underline-offset: 0.4em;
 }
 
 .btn {

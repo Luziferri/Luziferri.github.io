@@ -33,8 +33,8 @@ export default function About({ others, total }: { others: Repo[]; total: number
           </Wipe>
           <Wipe className="">
             <figure className="flex h-full flex-col">
-              <img src={asset("pocketbook/phone.jpg")} alt="Pocketbook aberto num telemóvel" loading="lazy" className="h-[56vw] w-full min-h-0 flex-1 object-cover md:h-auto " />
-              <figcaption className="mt-3 text-[length:var(--step-small)] text-[var(--muted)]">Pocketbook no Android.</figcaption>
+              <img src={asset("pocketbook/binder.jpg")} alt="Pocketbook: capa de um binder no browser" loading="lazy" className="h-[56vw] w-full min-h-0 flex-1 object-cover md:h-auto " />
+              <figcaption className="mt-3 text-[length:var(--step-small)] text-[var(--muted)]">Pocketbook, um binder de cartas.</figcaption>
             </figure>
           </Wipe>
           <Wipe className="">

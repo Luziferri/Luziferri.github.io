@@ -10,8 +10,10 @@ export const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export const asset = (path: string) => `${BASE}/media/${path}`;
 
 export type Media =
-  | { type: "image"; src: string; alt: string; wide?: boolean }
-  | { type: "video"; src: string; poster: string; alt: string; wide?: boolean };
+  | { type: "image"; src: string; alt: string; caption?: string; wide?: boolean; portrait?: boolean }
+  | { type: "video"; src: string; poster: string; alt: string; caption?: string; wide?: boolean; portrait?: boolean };
+
+export type Feature = { title: string; text: string };
 
 export type Project = {
   slug: string;
@@ -23,6 +25,10 @@ export type Project = {
   stack: string[];
   platforms: string;
   body: string[];
+  /** O que a app faz, em pontos curtos. */
+  features: Feature[];
+  /** Como funciona por dentro ou como foi feita. */
+  how: { title: string; text: string; steps?: string[] };
   cover: string;
   /** "contain" for covers drawn on the project colour, so the hero never crops them */
   heroFit?: "contain";
@@ -46,11 +52,23 @@ export const projects: Project[] = [
       "A neve cai sobre o ambiente de trabalho e acumula no topo de cada janela. Abanas uma janela e a neve cai; arrastas e ela leva a neve consigo.",
       "Tem limpa-neve, boneco de neve, guerra de bolas de neve, globo de neve, tempo real e onze papéis de parede. Corre a 30 fps em bateria e para sozinha em ecrã inteiro. Baseado no Griswold (MIT).",
     ],
+    features: [
+      { title: "Neve que assenta", text: "Acumula no topo de cada janela. Abanas a janela e a neve cai; arrastas e ela vai junto." },
+      { title: "Tempo real", text: "Neve, chuva, nevoeiro, trovoada ou noite limpa, conforme o tempo lá fora." },
+      { title: "Extras de inverno", text: "Limpa-neve, boneco de neve, guerra de bolas de neve, globo de neve, geada e lareira." },
+      { title: "Onze papéis de parede", text: "Oito à vista e três secretos, com modo animado e doze ícones de pasta a condizer." },
+      { title: "Leve na bateria", text: "Desce para 30 fps em bateria, em Low Power ou com o Mac quente, e para em ecrã inteiro." },
+      { title: "Sem permissões", text: "Não pede acesso a nada. Dá para pausar 15 minutos, uma hora ou até amanhã." },
+    ],
+    how: {
+      title: "Como foi feita",
+      text: "Escrita em Swift com AppKit, a partir do Griswold (MIT). A app lê a posição das janelas abertas e desenha a neve numa camada transparente por cima de tudo, sem tocar nas outras apps. Os extras desbloqueiam com uma licença assinada.",
+    },
     cover: "snowglade/cover.jpg",
     media: [
-      { type: "video", src: "snowglade/demo.mp4", poster: "snowglade/demo-poster.jpg", alt: "Vídeo: neve a acumular no topo das janelas", wide: true },
-      { type: "image", src: "snowglade/plough.jpg", alt: "O limpa-neve a atravessar o ecrã" },
-      { type: "image", src: "snowglade/clear.jpg", alt: "Noite limpa, com luzes à volta das janelas" },
+      { type: "video", src: "snowglade/demo.mp4", poster: "snowglade/demo-poster.jpg", alt: "Vídeo: neve a acumular no topo das janelas", caption: "Dez segundos de neve a assentar e a cair.", wide: true },
+      { type: "image", src: "snowglade/plough.jpg", alt: "O limpa-neve a atravessar o ecrã", caption: "O limpa-neve a passar pelo ambiente de trabalho." },
+      { type: "image", src: "snowglade/clear.jpg", alt: "Noite limpa, com luzes à volta das janelas", caption: "Noite limpa, com as luzes ligadas." },
     ],
     links: [{ label: "Código no GitHub", href: gh("snowglade") }],
   },
@@ -60,17 +78,29 @@ export const projects: Project[] = [
     year: "2026",
     kind: "App Android e web",
     tagline: "Um binder de cartas Pokémon no bolso.",
-    color: "#e8692c",
+    color: "#a9d4f5",
     stack: ["JavaScript", "Capacitor", "Tesseract.js"],
     platforms: "Android, browser",
     body: [
       "Marcas as cartas que tens, vês o preço no Cardmarket e no TCGplayer e a lista do que falta para fechar a coleção.",
       "As páginas viram como num binder a sério, com bolsas de 2×2 a 4×4, e dá para ler cartas com a câmara. Funciona sem internet nos binders já abertos e não pede conta.",
     ],
+    features: [
+      { title: "Binders a sério", text: "Páginas que viram, capa personalizada e bolsas de 2×2 a 4×4." },
+      { title: "Preços ao lado de cada carta", text: "Cardmarket e TCGplayer, com o valor do que tens e do que falta." },
+      { title: "Coleções inteiras", text: "Procura por coleção completa, por cor ou por Pokémon, e vê a lista do que falta." },
+      { title: "Scan com a câmara", text: "Aponta para a carta e ela é encontrada e adicionada ao binder." },
+      { title: "Funciona sem internet", text: "Os binders já abertos ficam no telemóvel, sem conta e sem servidor." },
+      { title: "Português e inglês", text: "Com modo claro e escuro, e cópia de segurança num ficheiro." },
+    ],
+    how: {
+      title: "Como foi feita",
+      text: "Uma app web em JavaScript, empacotada para Android com Capacitor. As cartas, imagens e preços vêm da TCGdex e o scan usa Tesseract.js no próprio telemóvel. Os dados ficam guardados localmente.",
+    },
     cover: "pocketbook/cover.jpg",
     media: [
-      { type: "image", src: "pocketbook/cover.jpg", alt: "Pocketbook no computador, binder Blaziken", wide: true },
-      { type: "image", src: "pocketbook/phone.jpg", alt: "Pocketbook no telemóvel" },
+      { type: "image", src: "pocketbook/phone.jpg", alt: "Pocketbook no telemóvel: capa do binder Blaziken", caption: "No telemóvel, a capa do binder antes de abrir.", portrait: true },
+      { type: "image", src: "pocketbook/binder.jpg", alt: "Pocketbook no computador: capa do binder", caption: "A mesma coleção no browser do computador." },
     ],
     links: [
       { label: "Descarregar o APK", href: `${gh("pocketbook")}/releases/latest` },
@@ -90,8 +120,26 @@ export const projects: Project[] = [
       "Fi-lo porque as apps deste género limitam os minutos por mês ou cobram subscrição. Aqui a transcrição corre no teu computador, com whisper.cpp, e o texto aparece enquanto o professor fala.",
       "Depois da aula há resumos, esquemas e chat sobre o que foi dito, com IA gratuita ou offline. Distingue vozes, pesquisa em todas as aulas com ⌘K e exporta para Markdown ou PDF.",
     ],
+    features: [
+      { title: "Transcrição em tempo real", text: "O texto aparece enquanto o professor fala, sem internet, com whisper.cpp." },
+      { title: "Segunda passagem", text: "Cada parágrafo é transcrito outra vez com um modelo maior quando fecha, o que melhora muito o português." },
+      { title: "Quem está a falar", text: "Separa as vozes para distinguir o professor das perguntas da sala." },
+      { title: "Resumos e chat", text: "Resumos, esquemas e perguntas sobre uma aula ou sobre todas, com IA gratuita ou offline." },
+      { title: "Notas durante a aula", text: "Destaca momentos, escreve notas e captura slides do ecrã." },
+      { title: "Pesquisa em tudo", text: "⌘K procura em todas as transcrições; exporta para Markdown ou PDF." },
+    ],
+    how: {
+      title: "Como transcreve",
+      text: "Electron e React por fora, whisper.cpp e SQLite por dentro.",
+      steps: [
+        "O microfone é cortado em blocos de cerca de três segundos, sempre no ponto mais silencioso.",
+        "Cada bloco vai para um servidor whisper que mantém o modelo em memória, por isso a resposta é rápida.",
+        "Quando um parágrafo fecha, é transcrito outra vez com um modelo maior e o texto provisório é substituído.",
+        "O idioma é detetado nos primeiros segundos: português, inglês ou neerlandês.",
+      ],
+    },
     cover: "lecturenote/cover.jpg",
-    media: [{ type: "image", src: "lecturenote/cover.jpg", alt: "LectureNote: lista de aulas gravadas", wide: true }],
+    media: [{ type: "image", src: "lecturenote/cover.jpg", alt: "LectureNote: lista de aulas gravadas", caption: "Todas as aulas de um semestre, por data e com a duração.", wide: true }],
     links: [{ label: "Código no GitHub", href: gh("LectureNote") }],
   },
   {
@@ -107,10 +155,20 @@ export const projects: Project[] = [
       "Os fornecedores mandam o stock em ficheiros Excel. O ERP Stock importa-os e compara com a importação anterior: o que foi reposto, o que esgotou, o que é novo e o que desapareceu.",
       "Está em produção num contentor Docker, num servidor TrueNAS, e só se chega a ele por Tailscale.",
     ],
+    features: [
+      { title: "Importar o Excel", text: "Arrastas o ficheiro do fornecedor (xlsx, xls ou csv) e as colunas são reconhecidas sozinhas." },
+      { title: "Verificação", text: "Compara as duas últimas importações: reposições, ruturas, novos e desaparecidos." },
+      { title: "Produtos monitorizados", text: "Escolhes os produtos que importam e um limite; avisa quando o stock desce abaixo dele." },
+      { title: "Histórico", text: "Cada importação fica guardada, para ver como o stock mudou ao longo do tempo." },
+    ],
+    how: {
+      title: "Como está montada",
+      text: "Python com Flask e SQLite, a correr num contentor Docker num servidor TrueNAS da loja. Não está aberta à internet: só se chega a ela pela rede privada Tailscale.",
+    },
     cover: "erp-stock/cover.jpg",
     media: [
-      { type: "image", src: "erp-stock/cover.jpg", alt: "ERP Stock: verificação entre duas importações", wide: true },
-      { type: "image", src: "erp-stock/stock.jpg", alt: "ERP Stock: lista de produtos importados", wide: true },
+      { type: "image", src: "erp-stock/cover.jpg", alt: "ERP Stock: verificação entre duas importações", caption: "Verificação: o que mudou entre a importação de novembro e a de dezembro (dados de exemplo).", wide: true },
+      { type: "image", src: "erp-stock/stock.jpg", alt: "ERP Stock: lista de produtos importados", caption: "Todos os produtos do último ficheiro, com pesquisa e filtros.", wide: true },
     ],
     links: [{ label: "Código no GitHub", href: gh("erp-stock") }],
   },
@@ -127,8 +185,17 @@ export const projects: Project[] = [
       "Apanhas, treinas e evoluis criaturas enquanto usas a web. O jogo guarda tudo no armazenamento do Chrome e corre num service worker.",
       "Está publicado na Chrome Web Store. Em março de 2026 tinha 18 jogadores por dia, quase metade nos Estados Unidos.",
     ],
+    features: [
+      { title: "Joga sozinho", text: "As criaturas aparecem e são apanhadas enquanto navegas, sem teres de estar a olhar." },
+      { title: "Pokédex", text: "Coleção com shinies, evoluções e o que ainda falta, com a percentagem de cada região." },
+      { title: "Loja e melhorias", text: "Bolas especiais, Rare Candy, Incenso e Mega Stone, pagos com o que vais ganhando." },
+      { title: "Ginásios", text: "Líderes e Elite 4 para enfrentar quando a equipa está pronta." },
+    ],
+    how: {
+      title: "Como foi feita",
+      text: "JavaScript sem frameworks, em Manifest V3. Um service worker corre o jogo em segundo plano e o estado fica no armazenamento do Chrome, por isso nada se perde entre sessões.",
+    },
     cover: "poke-idle/cover.jpg",
-    heroFit: "contain",
     media: [],
     links: [
       { label: "Abrir na Chrome Web Store", href: "https://chromewebstore.google.com/detail/pok%C3%A9-idle/palkkgkdplpcnlnjmebaihbjgmijooon" },
@@ -148,9 +215,20 @@ export const projects: Project[] = [
       "Escolhes uma imagem e ela fica por cima de todas as janelas, onde a puseres. Clicas e salta, a roda do rato muda o tamanho.",
       "Serve para referências, lembretes ou só para ter companhia no ecrã.",
     ],
+    features: [
+      { title: "Sempre por cima", text: "A imagem fica à frente de todas as janelas, onde a puseres, e volta ao mesmo sítio quando abres a app." },
+      { title: "Cliques passam", text: "As partes transparentes do PNG deixam passar os cliques para o que está por baixo." },
+      { title: "Brilho e movimento", text: "Brilho lilás, branco, dourado ou ciano, sombra, flutuar, espelhar e fixar." },
+      { title: "Roda do rato", text: "Muda o tamanho; um clique faz a imagem saltar." },
+    ],
+    how: {
+      title: "Como foi feita",
+      text: "Electron, com uma janela transparente para cada imagem e um painel pequeno para as gerir. Há versões para Mac (Apple e Intel) e Windows, com instalador ou portátil.",
+    },
     cover: "floatpng/cover.jpg",
-    heroFit: "contain",
-    media: [{ type: "image", src: "floatpng/panel.jpg", alt: "Painel do FloatPNG" }],
+    media: [
+      { type: "image", src: "floatpng/panel.jpg", alt: "Painel do FloatPNG com duas imagens", caption: "O painel: tamanho, brilho, flutuar, espelhar e fixar, por imagem.", portrait: true },
+    ],
     links: [
       { label: "Descarregar", href: `${gh("floatpng")}/releases/latest` },
       { label: "Código no GitHub", href: gh("floatpng") },
@@ -159,7 +237,3 @@ export const projects: Project[] = [
 ];
 
 export const getProject = (slug: string) => projects.find((p) => p.slug === slug);
-export const nextProject = (slug: string) => {
-  const i = projects.findIndex((p) => p.slug === slug);
-  return projects[(i + 1) % projects.length];
-};
