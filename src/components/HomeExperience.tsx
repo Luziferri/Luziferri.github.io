@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useProgress } from "@react-three/drei";
-import type Lenis from "lenis";
 import type { GalleryState } from "./gallery/Gallery";
 
 const Gallery = dynamic(() => import("./gallery/Gallery"), { ssr: false });
@@ -43,13 +42,12 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   const webgl = useSyncExternalStore(noop, hasWebgl, () => true);
   const { progress: loadProgress, active: loading } = useProgress();
 
-  // --- scroll -> gallery progress, canvas fade, snapping
+  // --- scroll -> gallery progress, canvas fade
   useEffect(() => {
     state.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     let last = -1;
     let offscreen = false;
-    let snapTimer = 0;
     const geom = () => {
       const el = section.current!;
       const top = el.offsetTop;
@@ -84,23 +82,8 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       }
     };
     raf = requestAnimationFrame(loop);
-    const onScroll = () => {
-      window.clearTimeout(snapTimer);
-      snapTimer = window.setTimeout(() => {
-        const lenis = (window as unknown as { lenis?: Lenis }).lenis;
-        if (!section.current) return;
-        const { top, span } = geom();
-        const y = window.scrollY;
-        if (!lenis || lenis.isScrolling || Math.abs(lenis.velocity) > 0.1 || y < top || y > top + span) return;
-        const target = top + (Math.round(state.current.progress) / (n - 1)) * span;
-        if (Math.abs(target - y) > 4) lenis.scrollTo(target, { duration: 0.9 });
-      }, 450);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.clearTimeout(snapTimer);
     };
   }, [n]);
 
