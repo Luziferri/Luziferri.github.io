@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { gsap } from "gsap";
+import { useT } from "@/lib/i18n";
 
 // Plays once per page load (not on client-side navigations back to the home).
 let played = false;
@@ -18,6 +19,7 @@ const lenis = () => (window as unknown as { lenis?: Lenis }).lenis;
  * then the name flies into the header logo, the curtain lifts and the camera pushes into the ring (`start`).
  */
 export default function Intro({ ready, start }: { ready: boolean; start: () => void }) {
+  const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const word = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
@@ -107,12 +109,12 @@ export default function Intro({ ready, start }: { ready: boolean; start: () => v
     <div ref={root} className="fixed inset-0 z-[90]" aria-hidden>
       <div data-curtain className="absolute inset-0 flex flex-col justify-between bg-[var(--bg)] p-[var(--margin)]">
         <div className="flex justify-end gap-10 overflow-hidden pt-[0.15em] text-[length:var(--step-small)] text-[var(--muted)]">
-          <span data-meta className="hidden md:block">Apps para o Mac, o telemóvel e o browser</span>
-          <span data-meta suppressHydrationWarning>Portfólio © {new Date().getFullYear()}</span>
+          <span data-meta className="hidden md:block">{t("Desenvolvimento de software", "Software development")}</span>
+          <span data-meta suppressHydrationWarning>{t("Portfólio", "Portfolio")} © {new Date().getFullYear()}</span>
         </div>
         <div className="flex items-end justify-between gap-6">
           <div className="overflow-hidden text-[length:var(--step-small)] text-[var(--muted)]">
-            <p data-meta>A preparar a galeria</p>
+            <p data-meta>{t("A preparar a galeria", "Loading the gallery")}</p>
           </div>
           <div className="overflow-hidden">
             <span ref={count} data-meta className="display block tabular-nums text-[length:clamp(3rem,2rem+5vw,7rem)]">

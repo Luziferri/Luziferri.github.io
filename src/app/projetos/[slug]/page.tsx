@@ -22,7 +22,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   return (
     <ProjectView
       project={{ ...p, cover: asset(p.cover), media: p.media.map((m) => (m.type === "video" ? { ...m, src: asset(m.src), poster: asset(m.poster) } : { ...m, src: asset(m.src) })) }}
-      others={projects.filter((o) => o.slug !== slug).map((o) => ({ slug: o.slug, name: o.name, kind: o.kind, cover: asset(o.cover) }))}
+      others={projects.filter((o) => o.slug !== slug).map((o) => ({ slug: o.slug, name: o.name, kind: o.kind, kindEn: o.en.kind, cover: asset(o.cover) }))}
     />
   );
 }

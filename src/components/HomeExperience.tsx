@@ -8,11 +8,12 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import type { GalleryState } from "./gallery/Gallery";
 import Intro, { introPending } from "./Intro";
+import { useLang, useT } from "@/lib/i18n";
 import { MORPH, panelBox, backBox, diveAt, placeBox, standIn, startBackDive, takeBackDive } from "./gallery/dive";
 
 const Gallery = dynamic(() => import("./gallery/Gallery"), { ssr: false });
 
-type Item = { slug: string; name: string; kind: string; year: string; tagline: string; cover: string; color: string };
+type Item = { slug: string; name: string; kind: string; year: string; tagline: string; cover: string; color: string; en: { kind: string; tagline: string } };
 
 let webglCache: boolean | undefined;
 const hasWebgl = () => {
@@ -30,6 +31,8 @@ const noop = () => () => {};
 
 export default function HomeExperience({ items }: { items: Item[] }) {
   const router = useRouter();
+  const t = useT();
+  const lang = useLang();
   const n = items.length;
   const state = useRef<GalleryState>({ progress: 0, hover: -1, leaving: -1, reveal: 0, reduced: false, dive: 0 });
   const section = useRef<HTMLElement>(null);
@@ -200,7 +203,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   const hover = (i: number) => {
     state.current.hover = i;
     document.body.style.cursor = i >= 0 ? "pointer" : "";
-    window.dispatchEvent(new CustomEvent("cursor", { detail: i >= 0 ? "Ver" : "" }));
+    window.dispatchEvent(new CustomEvent("cursor", { detail: i >= 0 ? t("Ver", "View") : "" }));
   };
 
   const open = (i: number, rect?: DOMRect) => {
@@ -276,7 +279,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     gsap.to(ui.current!.querySelectorAll("[data-intro]"), { yPercent: 0, opacity: 1, duration: 1.1, ease: "expo.out", stagger: 0.07, delay: 0.7 });
   };
 
-  const current = items[active];
+  const current = lang === "en" ? { ...items[active], ...items[active].en } : items[active];
 
   return (
     <>
@@ -286,7 +289,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
         <img src={items[0].cover} alt="" className="h-full w-full object-cover" />
       </div>
 
-      <section id="projetos" ref={section} aria-label="Projetos" style={{ height: `${n * 85 + 15}svh` }} className="relative">
+      <section id="projetos" ref={section} aria-label={t("Projetos", "Work")} style={{ height: `${n * 85 + 15}svh` }} className="relative">
         <div ref={stage} className="fixed inset-0 z-0">
           {webgl && <Gallery covers={items.map((p) => p.cover)} colors={items.map((p) => p.color)} onReady={() => {
                 readyRef.current = true;
@@ -298,12 +301,12 @@ export default function HomeExperience({ items }: { items: Item[] }) {
           <div ref={intro} className="pointer-events-auto absolute left-[var(--margin)] top-[calc(var(--margin)+52px)]">
             <div className="overflow-hidden">
               <h1 data-intro className="text-[length:clamp(2.25rem,1.2rem+2.6vw,3.5rem)] font-semibold leading-[1] tracking-[-0.03em] md:whitespace-nowrap">
-                Ricardo faz apps pequenas
+                {t("Software para Mac, mobile e web.", "Software for Mac, mobile and web.")}
               </h1>
             </div>
             <div className="overflow-hidden">
               <p data-intro className="mt-2 text-[length:var(--step-body)] text-[var(--muted)]">
-                Para o Mac, o telemóvel e o browser. Seis delas, aqui.
+                {t("Aplicações desenhadas e desenvolvidas de raiz, do conceito à publicação.", "Applications designed and built from the ground up, from concept to release.")}
               </p>
             </div>
           </div>
@@ -364,13 +367,13 @@ export default function HomeExperience({ items }: { items: Item[] }) {
                     open(active);
                   }}
                 >
-                  Ver {current.name}
+                  {t("Ver", "View")} {current.name}
                 </Link>
               </div>
             </div>
 
             <div className="hidden shrink-0 flex-col items-end gap-5 text-right md:flex">
-              <ol data-intro className="pointer-events-auto flex flex-col items-end gap-1 text-[length:var(--step-small)]" aria-label="Todos os projetos">
+              <ol data-intro className="pointer-events-auto flex flex-col items-end gap-1 text-[length:var(--step-small)]" aria-label={t("Todos os projetos", "All projects")}>
                 {items.map((p, i) => (
                   <li key={p.slug}>
                     <Link
@@ -386,7 +389,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
           </div>
 
           <p data-intro className="absolute bottom-[var(--margin)] left-1/2 hidden -translate-x-1/2 text-[length:var(--step-small)] text-[var(--muted)] md:block">
-            Faz scroll ou clica numa imagem
+            {t("Faz scroll ou clica numa imagem", "Scroll or click an image")}
           </p>
         </div>
       </section>

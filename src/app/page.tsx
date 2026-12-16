@@ -13,6 +13,7 @@ export default async function Home() {
     tagline: p.tagline,
     color: p.color,
     cover: asset(p.cover),
+    en: { kind: p.en.kind, tagline: p.en.tagline },
   }));
   const featured = new Set(projects.flatMap((p) => p.links.map((l) => l.href.split("/")[4]?.toLowerCase())));
   const others = repos.filter((r) => !featured.has(r.name.toLowerCase())).slice(0, 8);

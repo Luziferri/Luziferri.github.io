@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
-import { BASE, type Media, type Project } from "@/data/projects";
+import { BASE, localize, type Media, type Project } from "@/data/projects";
+import { useLang, useT } from "@/lib/i18n";
 import { backBox, landStandIn, placeBox, standIn, startBackDive } from "./gallery/dive";
 import { FadeUp, SplitReveal, Wipe } from "./Motion";
 import LoopVideo from "./LoopVideo";
 
-type Mini = { slug: string; name: string; cover: string; kind: string };
+type Mini = { slug: string; name: string; cover: string; kind: string; kindEn: string };
 
 function Figure({ m, color }: { m: Media; color: string }) {
   const media =
@@ -33,7 +34,10 @@ function Figure({ m, color }: { m: Media; color: string }) {
   );
 }
 
-export default function ProjectView({ project: p, others }: { project: Project; others: Mini[] }) {
+export default function ProjectView({ project, others }: { project: Project; others: Mini[] }) {
+  const lang = useLang();
+  const t = useT();
+  const p = localize(project, lang);
   const hero = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
@@ -135,7 +139,7 @@ export default function ProjectView({ project: p, others }: { project: Project; 
       {/* hero */}
       <div className="flex min-h-svh flex-col pt-[calc(var(--margin)*2+1.75rem)]">
         <div ref={hero} className="relative min-h-[50svh] flex-1 overflow-hidden" style={{ background: p.color }}>
-          <img src={p.cover} alt={`${p.name}: capa`} className={`absolute inset-0 h-full w-full ${p.heroFit === "contain" ? "object-contain" : "object-cover"}`} />
+          <img src={p.cover} alt={`${p.name}: ${t("capa", "cover")}`} className={`absolute inset-0 h-full w-full ${p.heroFit === "contain" ? "object-contain" : "object-cover"}`} />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 px-[var(--margin)] pb-[var(--margin)] pt-6">
           <SplitReveal as="h1" text={p.name} delay={0.3} className="display title-fit" />
@@ -157,15 +161,15 @@ export default function ProjectView({ project: p, others }: { project: Project; 
       <section aria-labelledby="sobre-projeto" className="grid gap-12 px-[var(--margin)] py-[clamp(96px,12vw,200px)] md:grid-cols-[1fr_1.4fr] md:gap-[var(--margin)]">
         <div>
           <h2 id="sobre-projeto" className="text-[length:var(--step-head)] font-semibold leading-[0.95] tracking-[-0.03em]">
-            Sobre o {p.name}
+            {t(`Sobre o ${p.name}`, `About ${p.name}`)}
           </h2>
           <FadeUp className="mt-10 flex flex-col gap-6 text-[length:var(--step-small)]">
             <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2">
-              <dt className="text-[var(--muted)]">Tipo</dt>
+              <dt className="text-[var(--muted)]">{t("Tipo", "Type")}</dt>
               <dd>{p.kind}</dd>
-              <dt className="text-[var(--muted)]">Plataformas</dt>
+              <dt className="text-[var(--muted)]">{t("Plataformas", "Platforms")}</dt>
               <dd>{p.platforms}</dd>
-              <dt className="text-[var(--muted)]">Feito com</dt>
+              <dt className="text-[var(--muted)]">{t("Feito com", "Built with")}</dt>
               <dd>{p.stack.join(", ")}</dd>
             </dl>
           </FadeUp>
@@ -189,7 +193,7 @@ export default function ProjectView({ project: p, others }: { project: Project; 
       {/* features */}
       <section aria-labelledby="o-que-faz" className="px-[var(--margin)] py-[clamp(96px,12vw,200px)]">
         <h2 id="o-que-faz" className="text-[length:var(--step-head)] font-semibold leading-[0.95] tracking-[-0.03em]">
-          O que faz
+          {t("O que faz", "What it does")}
         </h2>
         <FadeUp className="mt-[clamp(40px,5vw,72px)] grid gap-x-[var(--margin)] gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {p.features.map((f) => (
@@ -203,7 +207,7 @@ export default function ProjectView({ project: p, others }: { project: Project; 
 
       {/* rest of the pictures */}
       {p.media.length > 1 && (
-        <section aria-label={`Mais imagens do ${p.name}`} className="grid gap-[var(--margin)] px-[var(--margin)] md:grid-cols-2">
+        <section aria-label={t(`Mais imagens do ${p.name}`, `More images of ${p.name}`)} className="grid gap-[var(--margin)] px-[var(--margin)] md:grid-cols-2">
           {p.media.slice(1).map((m) => (
             <Figure key={m.src} m={p.media.length === 2 ? { ...m, wide: true } : m} color={p.color} />
           ))}
@@ -238,10 +242,10 @@ export default function ProjectView({ project: p, others }: { project: Project; 
       <nav aria-labelledby="outros" className="bg-[var(--surface)] px-[var(--margin)] py-[clamp(64px,7vw,112px)]">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h2 id="outros" className="text-[length:var(--step-lead)]">
-            Outros projetos
+            {t("Outros projetos", "Other projects")}
           </h2>
           <Link className="link text-[length:var(--step-small)]" href="/">
-            Voltar à galeria
+            {t("Voltar à galeria", "Back to the gallery")}
           </Link>
         </div>
         <ul className="mt-8 grid grid-cols-2 gap-[var(--margin)] md:grid-cols-5">
@@ -251,14 +255,14 @@ export default function ProjectView({ project: p, others }: { project: Project; 
                 href={`/projetos/${o.slug}/`}
                 className="group block"
                 onClick={(e) => openProject(e, o.slug)}
-                onMouseEnter={() => window.dispatchEvent(new CustomEvent("cursor", { detail: "Abrir" }))}
+                onMouseEnter={() => window.dispatchEvent(new CustomEvent("cursor", { detail: t("Abrir", "Open") }))}
                 onMouseLeave={() => window.dispatchEvent(new CustomEvent("cursor", { detail: "" }))}
               >
                 <div className="aspect-[16/10] overflow-hidden bg-[var(--bg)]">
                   <img data-card-img src={o.cover} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 </div>
                 <p className="mt-3 font-semibold transition-colors group-hover:text-[var(--accent)]">{o.name}</p>
-                <p className="text-[length:var(--step-small)] text-[var(--muted)]">{o.kind}</p>
+                <p className="text-[length:var(--step-small)] text-[var(--muted)]">{t(o.kind, o.kindEn)}</p>
               </Link>
             </li>
           ))}

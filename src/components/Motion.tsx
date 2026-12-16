@@ -44,7 +44,7 @@ export function SplitReveal({
         },
       );
     },
-    { scope: ref },
+    { scope: ref, dependencies: [text], revertOnUpdate: true },
   );
   const Tag = as;
   return (
@@ -98,7 +98,7 @@ export function ScrubWords({ text, className }: { text: string; className?: stri
         { opacity: 1, stagger: 0.1, ease: "none", scrollTrigger: { trigger: ref.current, start: "top 80%", end: "bottom 45%", scrub: true } },
       );
     },
-    { scope: ref },
+    { scope: ref, dependencies: [text], revertOnUpdate: true },
   );
   return (
     <p ref={ref} className={className}>

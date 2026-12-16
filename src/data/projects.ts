@@ -34,6 +34,34 @@ export type Project = {
   heroFit?: "contain";
   media: Media[];
   links: { label: string; href: string }[];
+  /** English version of the texts (same order as media and links). */
+  en: {
+    kind: string;
+    tagline: string;
+    platforms?: string;
+    body: string[];
+    features: Feature[];
+    how: { title: string; text: string; steps?: string[] };
+    media: { alt: string; caption?: string }[];
+    links: string[];
+  };
+};
+
+/** The project with its texts in the given language. */
+export const localize = (p: Project, lang: "pt" | "en"): Project => {
+  if (lang === "pt") return p;
+  const e = p.en;
+  return {
+    ...p,
+    kind: e.kind,
+    tagline: e.tagline,
+    platforms: e.platforms ?? p.platforms,
+    body: e.body,
+    features: e.features,
+    how: e.how,
+    media: p.media.map((m, i) => ({ ...m, ...e.media[i] })),
+    links: p.links.map((l, i) => ({ ...l, label: e.links[i] ?? l.label })),
+  };
 };
 
 const gh = (repo: string) => `https://github.com/Luziferri/${repo}`;
@@ -71,6 +99,32 @@ export const projects: Project[] = [
       { type: "image", src: "snowglade/clear.jpg", alt: "Noite limpa, com luzes à volta das janelas", caption: "Noite limpa, com as luzes ligadas." },
     ],
     links: [{ label: "Código no GitHub", href: gh("snowglade") }],
+    en: {
+      kind: "Mac app",
+      tagline: "Snow that settles on top of your Mac's windows.",
+      body: [
+        "Snow falls over the desktop and piles up on top of every window. Shake a window and the snow drops off; drag it and the snow comes along.",
+        "It has a snow plough, a snowman, snowball fights, a snow globe, live weather and eleven wallpapers. It runs at 30 fps on battery and pauses by itself in full screen. Based on Griswold (MIT).",
+      ],
+      features: [
+        { title: "Snow that settles", text: "It builds up on top of every window. Shake the window and it falls; drag it and the snow goes with it." },
+        { title: "Live weather", text: "Snow, rain, fog, thunderstorms or a clear night, matching the weather outside." },
+        { title: "Winter extras", text: "Snow plough, snowman, snowball fights, snow globe, frost and a fireplace." },
+        { title: "Eleven wallpapers", text: "Eight in plain sight and three secret ones, with an animated mode and twelve matching folder icons." },
+        { title: "Light on battery", text: "Drops to 30 fps on battery, in Low Power mode or when the Mac runs hot, and stops in full screen." },
+        { title: "No permissions", text: "It asks for no access at all. Pause it for 15 minutes, an hour or until tomorrow." },
+      ],
+      how: {
+        title: "How it was built",
+        text: "Written in Swift with AppKit, starting from Griswold (MIT). The app reads where the open windows are and draws the snow on a transparent layer above everything, without touching other apps. The extras unlock with a signed licence.",
+      },
+      media: [
+        { alt: "Video: snow piling up on top of windows", caption: "Ten seconds of snow settling and falling." },
+        { alt: "The snow plough crossing the screen", caption: "The snow plough passing across the desktop." },
+        { alt: "Clear night, with lights around the windows", caption: "A clear night, with the lights on." },
+      ],
+      links: ["Code on GitHub"],
+    },
   },
   {
     slug: "pocketbook",
@@ -106,6 +160,31 @@ export const projects: Project[] = [
       { label: "Descarregar o APK", href: `${gh("pocketbook")}/releases/latest` },
       { label: "Código no GitHub", href: gh("pocketbook") },
     ],
+    en: {
+      kind: "Android and web app",
+      tagline: "A Pokémon card binder in your pocket.",
+      body: [
+        "Mark the cards you own, see their price on Cardmarket and TCGplayer, and get the list of what's missing to complete a set.",
+        "Pages turn like a real binder, with 2×2 to 4×4 pockets, and cards can be scanned with the camera. Binders you've opened work offline, and no account is needed.",
+      ],
+      features: [
+        { title: "Real binders", text: "Turning pages, a custom cover and pockets from 2×2 to 4×4." },
+        { title: "Prices next to every card", text: "Cardmarket and TCGplayer, with the value of what you own and what's missing." },
+        { title: "Whole sets", text: "Browse by full set, by colour or by Pokémon, and see the list of what's missing." },
+        { title: "Camera scan", text: "Point at a card and it is found and added to the binder." },
+        { title: "Works offline", text: "Binders you've opened stay on the phone, with no account and no server." },
+        { title: "Portuguese and English", text: "With light and dark mode, and backup to a file." },
+      ],
+      how: {
+        title: "How it was built",
+        text: "A JavaScript web app, packaged for Android with Capacitor. Cards, images and prices come from TCGdex, and the scan runs Tesseract.js on the phone itself. Data is stored locally.",
+      },
+      media: [
+        { alt: "Pocketbook on a phone: Blaziken binder cover", caption: "On the phone, the binder cover before opening it." },
+        { alt: "Pocketbook on a computer: binder cover", caption: "The same collection in a desktop browser." },
+      ],
+      links: ["Download the APK", "Code on GitHub"],
+    },
   },
   {
     slug: "lecturenote",
@@ -141,6 +220,34 @@ export const projects: Project[] = [
     cover: "lecturenote/cover.jpg",
     media: [{ type: "image", src: "lecturenote/cover.jpg", alt: "LectureNote: lista de aulas gravadas", caption: "Todas as aulas de um semestre, por data e com a duração.", wide: true }],
     links: [{ label: "Código no GitHub", href: gh("LectureNote") }],
+    en: {
+      kind: "Desktop app",
+      tagline: "A lecture recorder that transcribes offline.",
+      body: [
+        "I built it because apps like this cap your minutes per month or charge a subscription. Here transcription runs on your own computer, with whisper.cpp, and the text appears while the lecturer speaks.",
+        "After class there are summaries, outlines and chat about what was said, with free or offline AI. It tells voices apart, searches every lecture with ⌘K and exports to Markdown or PDF.",
+      ],
+      features: [
+        { title: "Real-time transcription", text: "Text appears while the lecturer speaks, offline, with whisper.cpp." },
+        { title: "Second pass", text: "Each paragraph is transcribed again with a larger model once it closes, which greatly improves Portuguese." },
+        { title: "Who's speaking", text: "Separates voices to tell the lecturer apart from questions in the room." },
+        { title: "Summaries and chat", text: "Summaries, outlines and questions about one lecture or all of them, with free or offline AI." },
+        { title: "Notes during class", text: "Highlight moments, write notes and capture slides from the screen." },
+        { title: "Search everything", text: "⌘K searches every transcript; export to Markdown or PDF." },
+      ],
+      how: {
+        title: "How it transcribes",
+        text: "Electron and React on the outside, whisper.cpp and SQLite on the inside.",
+        steps: [
+          "The microphone is cut into chunks of about three seconds, always at the quietest point.",
+          "Each chunk goes to a whisper server that keeps the model in memory, so responses are fast.",
+          "When a paragraph closes, it is transcribed again with a larger model and the draft text is replaced.",
+          "The language is detected in the first few seconds: Portuguese, English or Dutch.",
+        ],
+      },
+      media: [{ alt: "LectureNote: list of recorded lectures", caption: "Every lecture of a semester, by date and with its length." }],
+      links: ["Code on GitHub"],
+    },
   },
   {
     slug: "erp-stock",
@@ -171,6 +278,30 @@ export const projects: Project[] = [
       { type: "image", src: "erp-stock/stock.jpg", alt: "ERP Stock: lista de produtos importados", caption: "Todos os produtos do último ficheiro, com pesquisa e filtros.", wide: true },
     ],
     links: [{ label: "Código no GitHub", href: gh("erp-stock") }],
+    en: {
+      kind: "Web app",
+      tagline: "Supplier stock, read from their own Excel files.",
+      platforms: "TrueNAS, via Tailscale",
+      body: [
+        "Suppliers send their stock as Excel files. ERP Stock imports them and compares each one with the previous import: what was restocked, what sold out, what's new and what disappeared.",
+        "It runs in production in a Docker container on a TrueNAS server, reachable only through Tailscale.",
+      ],
+      features: [
+        { title: "Excel import", text: "Drop in the supplier's file (xlsx, xls or csv) and the columns are recognised automatically." },
+        { title: "Check", text: "Compares the last two imports: restocks, stock-outs, new and missing items." },
+        { title: "Watched products", text: "Pick the products that matter and a threshold; you're alerted when stock drops below it." },
+        { title: "History", text: "Every import is kept, to see how stock changed over time." },
+      ],
+      how: {
+        title: "How it's set up",
+        text: "Python with Flask and SQLite, running in a Docker container on the shop's TrueNAS server. It isn't exposed to the internet: it's only reachable through the private Tailscale network.",
+      },
+      media: [
+        { alt: "ERP Stock: check between two imports", caption: "Check: what changed between the November and December imports (sample data)." },
+        { alt: "ERP Stock: list of imported products", caption: "Every product from the latest file, with search and filters." },
+      ],
+      links: ["Code on GitHub"],
+    },
   },
   {
     slug: "poke-idle",
@@ -201,6 +332,26 @@ export const projects: Project[] = [
       { label: "Abrir na Chrome Web Store", href: "https://chromewebstore.google.com/detail/pok%C3%A9-idle/palkkgkdplpcnlnjmebaihbjgmijooon" },
       { label: "Código no GitHub", href: gh("Poke-Idle") },
     ],
+    en: {
+      kind: "Chrome extension",
+      tagline: "A game that plays on while you browse.",
+      body: [
+        "Catch, train and evolve creatures while you use the web. The game keeps everything in Chrome storage and runs in a service worker.",
+        "It's published on the Chrome Web Store. In March 2026 it had 18 daily players, almost half of them in the United States.",
+      ],
+      features: [
+        { title: "Plays by itself", text: "Creatures appear and get caught while you browse, without you having to watch." },
+        { title: "Pokédex", text: "A collection with shinies, evolutions and what's still missing, with each region's percentage." },
+        { title: "Shop and upgrades", text: "Special balls, Rare Candy, Incense and Mega Stones, paid for with what you earn." },
+        { title: "Gyms", text: "Leaders and the Elite 4 to take on when the team is ready." },
+      ],
+      how: {
+        title: "How it was built",
+        text: "Framework-free JavaScript on Manifest V3. A service worker runs the game in the background and state lives in Chrome storage, so nothing is lost between sessions.",
+      },
+      media: [],
+      links: ["Open in the Chrome Web Store", "Code on GitHub"],
+    },
   },
   {
     slug: "floatpng",
@@ -233,6 +384,26 @@ export const projects: Project[] = [
       { label: "Descarregar", href: `${gh("floatpng")}/releases/latest` },
       { label: "Código no GitHub", href: gh("floatpng") },
     ],
+    en: {
+      kind: "Mac and Windows app",
+      tagline: "A PNG floating above every window.",
+      body: [
+        "Pick an image and it stays above every window, wherever you put it. Click it and it bounces; the mouse wheel changes its size.",
+        "Useful for references, reminders or just some company on screen.",
+      ],
+      features: [
+        { title: "Always on top", text: "The image stays in front of every window, wherever you put it, and comes back to the same spot when you open the app." },
+        { title: "Click-through", text: "Transparent parts of the PNG let clicks through to whatever is underneath." },
+        { title: "Glow and motion", text: "Lilac, white, gold or cyan glow, shadow, float, mirror and pin." },
+        { title: "Mouse wheel", text: "Changes the size; a click makes the image bounce." },
+      ],
+      how: {
+        title: "How it was built",
+        text: "Electron, with a transparent window for each image and a small panel to manage them. There are builds for Mac (Apple silicon and Intel) and Windows, as an installer or portable.",
+      },
+      media: [{ alt: "FloatPNG panel with two images", caption: "The panel: size, glow, float, mirror and pin, per image." }],
+      links: ["Download", "Code on GitHub"],
+    },
   },
 ];
 
