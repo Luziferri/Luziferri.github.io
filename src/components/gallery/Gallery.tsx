@@ -47,9 +47,21 @@ const fragment = /* glsl */ `
   uniform float uWarp;
   uniform vec3 uTint;
   varying vec2 vUv;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
   void main() {
-    if (vUv.y > uReveal) discard;
-    vec2 uv = (vUv - 0.5) * uScale * (1.0 - uHover * 0.06) + 0.5;
+    // intro: the picture burns in from the bottom through a noisy front, lit in the project's colour
+    float n = noise(vUv * vec2(7.0, 4.5)) * 0.6 + noise(vUv * vec2(24.0, 15.0)) * 0.4;
+    float k = mix(vUv.y, n, 0.5);
+    float thr = uReveal * 1.16 - 0.08;
+    if (k > thr) discard;
+    float front = (1.0 - smoothstep(0.0, 0.09, thr - k)) * (1.0 - smoothstep(0.82, 1.0, uReveal));
+    vec2 uv = (vUv - 0.5) * uScale * (1.0 - uHover * 0.06) * (1.0 + (1.0 - uReveal) * 0.35) + 0.5;
     float shift = uVel * 0.018 + uWarp * 0.014;
     // zoom blur towards the centre while diving
     vec2 dir = uv - 0.5;
@@ -65,7 +77,8 @@ const fragment = /* glsl */ `
     col += uTint * uWarp * (0.12 + edge * 0.6);
     float grey = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(grey) * 0.3, col, uActive);
-    gl_FragColor = vec4(col, uAlpha);
+    col = mix(col, uTint * 1.5 + 0.3, front * 0.9);
+    gl_FragColor = vec4(col, uAlpha * smoothstep(0.0, 0.25, uReveal));
     #include <colorspace_fragment>
   }
 `;
@@ -112,19 +125,25 @@ function Plane({
     const m = mesh.current;
     if (!m || !s) return;
     const uniforms = (m.material as THREE.ShaderMaterial).uniforms as typeof initial;
-    const a = index * STEP - (m.parent?.userData.rot ?? 0);
-    m.position.set(Math.sin(a) * RADIUS, 0, -Math.cos(a) * RADIUS);
-    m.rotation.y = -a;
-    m.visible = Math.abs(a) < Math.PI * 0.6;
+    const delay = Math.abs(index - Math.round(s.progress)) * 0.12;
+    const r = Math.min(1, Math.max(0, (s.reveal - delay) / (1 - Math.min(0.6, delay))));
+    uniforms.uReveal.value = r;
+    // intro: each panel arrives from further out and lower, flipped back and rolled, and lands in its slot
+    const e = s.reduced ? 1 : 1 - Math.pow(1 - r, 4);
+    const away = 1 - e;
+    const side = index % 2 === 0 ? 1 : -1;
+    const a = index * STEP - (m.parent?.userData.rot ?? 0) + (m.parent?.userData.spin ?? 0);
+    const rad = RADIUS * (1 + away * 0.55);
+    m.position.set(Math.sin(a) * rad, -away * 2.2, -Math.cos(a) * rad);
+    m.rotation.set(away * 1.1, -a + away * 0.5 * side, away * 0.35 * side, "YXZ");
+    m.visible = r > 0 && Math.abs(a) < Math.PI * 0.6;
     // narrow screens: shrink the panels so the active one fits the width
-    m.scale.setScalar(Math.min(1, size.width / size.height / 0.72));
+    m.scale.setScalar(Math.min(1, size.width / size.height / 0.72) * (0.55 + 0.45 * e));
     const k = Math.min(1, dt * 6);
     const active = Math.max(0, 1 - Math.abs(a) / STEP);
     uniforms.uActive.value += (active - uniforms.uActive.value) * k;
     uniforms.uHover.value += ((s.hover === index ? 1 : 0) - uniforms.uHover.value) * k;
-    uniforms.uVel.value = s.reduced ? 0 : (m.parent?.userData.vel ?? 0);
-    const delay = Math.abs(index - Math.round(s.progress)) * 0.12;
-    uniforms.uReveal.value = Math.min(1, Math.max(0, (s.reveal - delay) / (1 - Math.min(0.6, delay))));
+    uniforms.uVel.value = s.reduced ? 0 : THREE.MathUtils.clamp((m.parent?.userData.vel ?? 0) + (m.parent?.userData.spinVel ?? 0), -1, 1);
     const mine = s.leaving === index;
     uniforms.uFlat.value = mine ? THREE.MathUtils.smoothstep(s.dive, 0, 0.55) : 0;
     uniforms.uWarp.value = mine && !s.reduced ? (m.parent?.userData.warp ?? 0) : 0;
@@ -193,6 +212,11 @@ function Ring({ covers, colors, onReady, state, onOpen, onHover }: { covers: str
     const vel = THREE.MathUtils.clamp((next - rot) / Math.max(dt, 0.001) / 2.2, -1, 1);
     g.userData.vel = (g.userData.vel ?? 0) + (vel - (g.userData.vel ?? 0)) * Math.min(1, dt * 10);
     g.userData.rot = next;
+    // intro: the ring unwinds into place; its speed bends the panels and splits the colours like a fast scroll
+    const spin = s.reduced ? 0 : -Math.pow(1 - Math.min(1, s.reveal), 3) * 1.9;
+    const spinVel = (spin - (g.userData.spin ?? spin)) / Math.max(dt, 0.001) / 2.2;
+    g.userData.spin = spin;
+    g.userData.spinVel = THREE.MathUtils.clamp(spinVel * 0.5, -1, 1);
     // gentle camera parallax with the pointer
     mouse.current.x += (pointer.x - mouse.current.x) * Math.min(1, dt * 3);
     mouse.current.y += (pointer.y - mouse.current.y) * Math.min(1, dt * 3);

@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import type { GalleryState } from "./gallery/Gallery";
+import Intro, { introPending } from "./Intro";
 import { MORPH, panelBox, backBox, diveAt, placeBox, standIn, startBackDive, takeBackDive } from "./gallery/dive";
 
 const Gallery = dynamic(() => import("./gallery/Gallery"), { ssr: false });
@@ -43,6 +44,8 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   // set by the gallery once it has drawn its first frames with every texture (useProgress is global and stays at 100 after the first visit)
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
+  // first open of the site: the loader (Intro) holds the ring back and hands over with `playIn`
+  const [showIntro] = useState(introPending);
 
   // --- scroll -> gallery progress, canvas fade
   useEffect(() => {
@@ -157,14 +160,14 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   // --- intro: text is painted on the first frame and settles within ~1s; panels unfold once textures are in
   useGSAP(
     () => {
-      if (state.current.reduced) return;
+      if (state.current.reduced || showIntro) return;
       gsap.from(ui.current!.querySelectorAll("[data-intro]"), { yPercent: 60, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.05 });
     },
     { scope: ui },
   );
   const introStarted = useRef(false);
   useEffect(() => {
-    if (introStarted.current) return;
+    if (introStarted.current || showIntro) return;
     if (webgl && !ready) return;
     introStarted.current = true;
     if (returnTo.current >= 0) return; // the pull-back is driving the camera
@@ -251,10 +254,33 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       .to(s, { dive: 1, duration: 1.05, ease: "power4.in" });
   };
 
+  // the camera starts further back and pushes into the ring while the panels unfold
+  useLayoutEffect(() => {
+    if (!showIntro || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    state.current.dive = -0.55;
+    gsap.set(ui.current!.querySelectorAll("[data-intro]"), { yPercent: 60, opacity: 0 });
+    gsap.set(names.current!.querySelectorAll("[data-name]:first-child [data-c]"), { y: "110%" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const playIn = () => {
+    const s = state.current;
+    if (s.reduced) {
+      s.reveal = 1;
+      s.dive = 0;
+      gsap.set(ui.current!.querySelectorAll("[data-intro]"), { clearProps: "all" });
+      return;
+    }
+    gsap.to(s, { dive: 0, duration: 2.8, ease: "expo.out" });
+    gsap.to(s, { reveal: 1, duration: 2.4, ease: "expo.out", delay: 0.15 });
+    gsap.to(names.current!.querySelectorAll(`[data-name]:nth-child(${active + 1}) [data-c]`), { y: "0%", duration: 1.1, stagger: 0.035, ease: "expo.out", delay: 0.55 });
+    gsap.to(ui.current!.querySelectorAll("[data-intro]"), { yPercent: 0, opacity: 1, duration: 1.1, ease: "expo.out", stagger: 0.07, delay: 0.7 });
+  };
+
   const current = items[active];
 
   return (
     <>
+      {showIntro && <Intro ready={ready || !webgl} start={playIn} />}
       {/* transition overlay */}
       <div ref={overlay} className="fixed z-[80] hidden overflow-hidden" aria-hidden>
         <img src={items[0].cover} alt="" className="h-full w-full object-cover" />
