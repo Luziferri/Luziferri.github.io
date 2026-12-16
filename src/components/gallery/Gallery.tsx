@@ -162,6 +162,8 @@ function Ring({ covers, state, onOpen, onHover }: { covers: string[]; state: Rea
     const s = state.current;
     if (!g || !s) return;
     const target = s.progress * STEP;
+    // rotation lives on the group itself, never in a prop: a re-render must not reset it
+    if (g.userData.rot === undefined) g.userData.rot = target;
     const rot = g.userData.rot ?? target;
     const next = rot + (target - rot) * Math.min(1, dt * 7);
     const vel = THREE.MathUtils.clamp((next - rot) / Math.max(dt, 0.001) / 2.2, -1, 1);
@@ -178,7 +180,7 @@ function Ring({ covers, state, onOpen, onHover }: { covers: string[]; state: Rea
   });
 
   return (
-    <group ref={group} position={[0, 0.3, 0]} rotation={[0.04, 0, 0]} userData={{ rot: 0, vel: 0 }}>
+    <group ref={group} position={[0, 0.3, 0]} rotation={[0.04, 0, 0]}>
       {textures.map((t, i) => (
         <Plane key={i} index={i} texture={t} state={state} onOpen={onOpen} onHover={onHover} />
       ))}
