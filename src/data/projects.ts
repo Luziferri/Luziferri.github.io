@@ -66,6 +66,12 @@ export const localize = (p: Project, lang: "pt" | "en"): Project => {
 
 const gh = (repo: string) => `https://github.com/Luziferri/${repo}`;
 
+/** Contact shown in the footer. With an email the button opens it; without one it points to GitHub. */
+export const CONTACT: { email: string; github: string } = {
+  email: "",
+  github: "https://github.com/Luziferri",
+};
+
 export const projects: Project[] = [
   {
     slug: "snowglade",
