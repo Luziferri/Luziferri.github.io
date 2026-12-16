@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -42,14 +43,40 @@ export default function ProjectView({ project: p, others }: { project: Project; 
     gsap.fromTo(hero.current!.querySelector("img"), { scale: 1.12 }, { scale: 1, duration: 1.8, ease: "expo.out" });
   });
 
+  const router = useRouter();
   const primary = p.links[0];
+
+  // Same move as the gallery: the card's picture grows to fill the screen, then the next page takes over.
+  const openProject = (e: React.MouseEvent<HTMLAnchorElement>, slug: string) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    e.preventDefault();
+    window.dispatchEvent(new CustomEvent("cursor", { detail: "" }));
+    const el = e.currentTarget.querySelector<HTMLElement>("[data-card-img]")!;
+    const r = el.getBoundingClientRect();
+    const clone = el.cloneNode(true) as HTMLElement;
+    Object.assign(clone.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: "80", margin: "0", objectFit: "cover" });
+    document.body.appendChild(clone);
+    router.prefetch(`/projetos/${slug}/`);
+    gsap.to(clone, {
+      left: 0,
+      top: 0,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      duration: 1,
+      ease: "expo.inOut",
+      onComplete: () => {
+        router.push(`/projetos/${slug}/`);
+        setTimeout(() => clone.remove(), 600);
+      },
+    });
+  };
 
   return (
     <main className="relative z-20 bg-[var(--bg)]">
       {/* hero */}
       <div className="flex min-h-svh flex-col pt-[calc(var(--margin)*2+1.75rem)]">
         <div ref={hero} className="relative min-h-[50svh] flex-1 overflow-hidden" style={{ background: p.color }}>
-          <img src={p.cover} alt={`${p.name}: capa`} className={`absolute inset-0 h-full w-full ${p.heroFit === "contain" ? "object-contain" : "object-cover object-top"}`} />
+          <img src={p.cover} alt={`${p.name}: capa`} className={`absolute inset-0 h-full w-full ${p.heroFit === "contain" ? "object-contain" : "object-cover"}`} />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 px-[var(--margin)] pb-[var(--margin)] pt-6">
           <SplitReveal as="h1" text={p.name} delay={0.3} className="display title-fit" />
@@ -161,9 +188,15 @@ export default function ProjectView({ project: p, others }: { project: Project; 
         <ul className="mt-8 grid grid-cols-2 gap-[var(--margin)] md:grid-cols-5">
           {others.map((o) => (
             <li key={o.slug}>
-              <Link href={`/projetos/${o.slug}/`} className="group block">
+              <Link
+                href={`/projetos/${o.slug}/`}
+                className="group block"
+                onClick={(e) => openProject(e, o.slug)}
+                onMouseEnter={() => window.dispatchEvent(new CustomEvent("cursor", { detail: "Abrir" }))}
+                onMouseLeave={() => window.dispatchEvent(new CustomEvent("cursor", { detail: "" }))}
+              >
                 <div className="aspect-[16/10] overflow-hidden bg-[var(--bg)]">
-                  <img src={o.cover} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                  <img data-card-img src={o.cover} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 </div>
                 <p className="mt-3 font-semibold transition-colors group-hover:text-[var(--accent)]">{o.name}</p>
                 <p className="text-[length:var(--step-small)] text-[var(--muted)]">{o.kind}</p>

@@ -20,7 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt" className={archivo.variable}>
       <body>
-        <header className="fixed inset-x-0 top-0 z-50 flex items-center justify-between p-[var(--margin)] text-[length:var(--step-small)] text-[var(--ink)] bg-[var(--bg)]">
+        <header className="fixed inset-x-0 top-0 z-50 flex items-center justify-between p-[var(--margin)] text-[length:var(--step-small)] text-[var(--ink)]">
           <Link href="/" className="display text-[length:var(--step-body)]">
             Ricardo
           </Link>

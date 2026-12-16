@@ -91,10 +91,10 @@ export default function HomeExperience({ items }: { items: Item[] }) {
         if (!section.current) return;
         const { top, span } = geom();
         const y = window.scrollY;
-        if (!lenis || y < top || y > top + span) return;
+        if (!lenis || lenis.isScrolling || Math.abs(lenis.velocity) > 0.1 || y < top || y > top + span) return;
         const target = top + (Math.round(state.current.progress) / (n - 1)) * span;
         if (Math.abs(target - y) > 4) lenis.scrollTo(target, { duration: 0.9 });
-      }, 160);
+      }, 450);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
