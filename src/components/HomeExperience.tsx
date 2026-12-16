@@ -436,14 +436,14 @@ export default function HomeExperience({ items }: { items: Item[] }) {
         </div>
 
         <div ref={ui} className="pointer-events-none sticky top-0 z-10 h-svh">
-          <div ref={intro} className="pointer-events-auto absolute left-[var(--margin)] right-[var(--margin)] top-[calc(var(--margin)+52px)]">
+          <div ref={intro} className="pointer-events-auto absolute left-[var(--margin)] right-[var(--margin)] top-[calc(var(--margin)+44px)]">
             <div className="overflow-hidden">
-              <h1 data-intro className="text-[length:clamp(1.75rem,1rem+2.9vw,3.5rem)] font-semibold leading-[1] tracking-[-0.03em] xl:whitespace-nowrap">
+              <h1 data-intro className="text-[length:clamp(1.5rem,1rem+1.1vw,2rem)] font-semibold leading-[1.05] tracking-[-0.02em] xl:whitespace-nowrap">
                 {t("Software para Mac, Windows, mobile e web.", "Software for Mac, Windows, mobile and web.")}
               </h1>
             </div>
             <div className="overflow-hidden">
-              <p data-intro className="mt-2 text-[length:var(--step-body)] text-[var(--muted)]">
+              <p data-intro className="mt-1.5 max-w-[60ch] text-[length:var(--step-small)] text-[var(--muted)]">
                 {t("Aplicações desenhadas e desenvolvidas de raiz, do conceito à publicação.", "Applications designed and built from the ground up, from concept to release.")}
               </p>
             </div>
