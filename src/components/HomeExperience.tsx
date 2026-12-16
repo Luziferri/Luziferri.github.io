@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
-import { useProgress } from "@react-three/drei";
 import type { GalleryState } from "./gallery/Gallery";
+import { MORPH, panelBox, backBox, diveAt, placeBox, standIn, startBackDive, takeBackDive } from "./gallery/dive";
 
 const Gallery = dynamic(() => import("./gallery/Gallery"), { ssr: false });
 
@@ -30,7 +30,7 @@ const noop = () => () => {};
 export default function HomeExperience({ items }: { items: Item[] }) {
   const router = useRouter();
   const n = items.length;
-  const state = useRef<GalleryState>({ progress: 0, hover: -1, leaving: -1, reveal: 0, reduced: false });
+  const state = useRef<GalleryState>({ progress: 0, hover: -1, leaving: -1, reveal: 0, reduced: false, dive: 0 });
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -40,7 +40,9 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   const [active, setActive] = useState(0);
   const [running, setRunning] = useState(true);
   const webgl = useSyncExternalStore(noop, hasWebgl, () => true);
-  const { progress: loadProgress, active: loading } = useProgress();
+  // set by the gallery once it has drawn its first frames with every texture (useProgress is global and stays at 100 after the first visit)
+  const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
 
   // --- scroll -> gallery progress, canvas fade
   useEffect(() => {
@@ -87,6 +89,67 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     };
   }, [n]);
 
+  // --- coming back from a project: start inside its panel (cover full screen), then pull back out
+  const returnTo = useRef(-1);
+  useLayoutEffect(() => {
+    const from = sessionStorage.getItem("gallery-from");
+    sessionStorage.removeItem("gallery-from");
+    const clone = document.getElementById("back-clone");
+    let back = takeBackDive();
+    const slug = back?.slug ?? from;
+    const i = slug ? items.findIndex((p) => p.slug === slug) : -1;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (i < 0 || location.hash === "#sobre" || reduced || !webgl) {
+      if (clone) gsap.to(clone, { opacity: 0, duration: 0.4, onComplete: () => clone.remove() });
+      return;
+    }
+    back ??= startBackDive(items[i].slug, items[i].cover, null); // browser back button: no click on the project page
+    const b = back;
+    const el = standIn(b.cover);
+    placeBox(el, backBox(b, innerWidth, innerHeight));
+    returnTo.current = i;
+    const s = state.current;
+    s.leaving = i;
+    s.dive = diveAt(b);
+    s.reveal = 1;
+    gsap.set(ui.current, { opacity: 0 });
+    const sec = section.current!;
+    const jump = () => {
+      const y = sec.offsetTop + ((sec.offsetHeight - window.innerHeight) * i) / Math.max(1, n - 1);
+      (window as unknown as { lenis?: { scrollTo: (y: number, o: object) => void } }).lenis?.scrollTo(y, { immediate: true, force: true });
+      window.scrollTo(0, y);
+    };
+    jump();
+    requestAnimationFrame(jump);
+    let covering = true;
+    let released = false;
+    const morphEnd = b.from ? MORPH : 0;
+    const tick = () => {
+      s.dive = diveAt(b);
+      if (covering) {
+        // the stand-in holds the panel's exact shape and place until the gallery has drawn it
+        placeBox(el, backBox(b, innerWidth, innerHeight));
+        if (readyRef.current && b.t >= morphEnd) {
+          covering = false;
+          el.remove();
+        }
+      }
+      if (!released && !covering && b.t > Math.max(morphEnd, 0.5)) {
+        released = true;
+        jump();
+        s.leaving = -1;
+        returnTo.current = -1;
+        gsap.to(ui.current, { opacity: 1, duration: 0.7 });
+        const letters = names.current?.querySelectorAll<HTMLElement>(`[data-name]:nth-child(${i + 1}) [data-c]`);
+        if (letters) gsap.fromTo(letters, { y: "110%" }, { y: "0%", duration: 0.9, stagger: 0.025, ease: "expo.out" });
+      }
+      if (released && b.t >= 1) gsap.ticker.remove(tick);
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // --- intro: text is painted on the first frame and settles within ~1s; panels unfold once textures are in
   useGSAP(
     () => {
@@ -98,14 +161,15 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   const introStarted = useRef(false);
   useEffect(() => {
     if (introStarted.current) return;
-    if (webgl && (loadProgress < 100 || loading)) return;
+    if (webgl && !ready) return;
     introStarted.current = true;
+    if (returnTo.current >= 0) return; // the pull-back is driving the camera
     if (state.current.reduced) {
       state.current.reveal = 1;
       return;
     }
     gsap.to(state.current, { reveal: 1, duration: 1.8, ease: "expo.out" });
-  }, [loadProgress, loading, webgl]);
+  }, [ready, webgl]);
 
   // --- project name swap
   useEffect(() => {
@@ -133,27 +197,43 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   };
 
   const open = (i: number, rect?: DOMRect) => {
-    if (state.current.leaving >= 0) return;
+    const s = state.current;
+    if (s.leaving >= 0) return;
     const item = items[i];
     const href = `/projetos/${item.slug}/`;
-    if (state.current.reduced || !rect || !overlay.current) return router.push(href);
-    state.current.leaving = i;
-    window.dispatchEvent(new CustomEvent("cursor", { detail: "" }));
-    const el = overlay.current;
-    const img = el.querySelector("img")!;
-    img.src = item.cover;
-    gsap.set(el, { display: "block", left: rect.left, top: rect.top, width: rect.width, height: rect.height });
-    gsap.to(ui.current, { opacity: 0, duration: 0.4 });
+    if (s.reduced) return router.push(href);
     router.prefetch(href);
-    gsap.to(el, {
-      left: 0,
-      top: 0,
-      width: window.innerWidth,
-      height: window.innerHeight,
-      duration: 1.05,
-      ease: "expo.inOut",
-      onComplete: () => router.push(href),
-    });
+    s.leaving = i;
+    s.hover = -1;
+    document.body.style.cursor = "";
+    window.dispatchEvent(new CustomEvent("cursor", { detail: "" }));
+    const el = overlay.current!;
+    el.querySelector("img")!.src = item.cover;
+    // the name leaves upwards, letter by letter, then the rest of the UI
+    const letters = names.current?.querySelectorAll<HTMLElement>(`[data-name]:nth-child(${active + 1}) [data-c]`);
+    if (letters) gsap.to(letters, { y: "-110%", duration: 0.55, stagger: 0.025, ease: "power3.in" });
+    gsap.to(ui.current, { opacity: 0, duration: 0.45, delay: 0.25 });
+
+    if (!webgl) {
+      // no WebGL: grow a copy of the cover from where it was to the whole screen
+      const r = rect ?? new DOMRect(window.innerWidth * 0.2, window.innerHeight * 0.2, window.innerWidth * 0.6, window.innerHeight * 0.6);
+      gsap.set(el, { display: "block", opacity: 1, left: r.left, top: r.top, width: r.width, height: r.height });
+      gsap.to(el, { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight, duration: 1.05, ease: "expo.inOut", onComplete: () => router.push(href) });
+      return;
+    }
+    // camera dive: a short wind-up, then it accelerates straight into the panel until it fills the screen
+    gsap
+      .timeline({
+        onComplete: () => {
+          // the panel now covers the screen; a still copy of it, cut exactly like the panel, bridges the route change
+          const bridge = standIn(item.cover);
+          placeBox(bridge, panelBox(1, innerWidth, innerHeight));
+          router.push(href);
+          gsap.to(bridge, { opacity: 0, duration: 0.4, delay: 0.35, ease: "power1.out", onComplete: () => bridge.remove() });
+        },
+      })
+      .to(s, { dive: -0.09, duration: 0.45, ease: "power2.out" })
+      .to(s, { dive: 1, duration: 1.05, ease: "power4.in" });
   };
 
   const current = items[active];
@@ -167,7 +247,10 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
       <section id="projetos" ref={section} aria-label="Projetos" style={{ height: `${n * 85 + 15}svh` }} className="relative">
         <div ref={stage} className="fixed inset-0 z-0">
-          {webgl && <Gallery covers={items.map((p) => p.cover)} state={state} onOpen={open} onHover={hover} running={running} />}
+          {webgl && <Gallery covers={items.map((p) => p.cover)} colors={items.map((p) => p.color)} onReady={() => {
+                readyRef.current = true;
+                setReady(true);
+              }} state={state} onOpen={open} onHover={hover} running={running} />}
         </div>
 
         <div ref={ui} className="pointer-events-none sticky top-0 z-10 h-svh">

@@ -11,24 +11,25 @@ export type GalleryState = {
   leaving: number; // index being opened, -1 none
   reveal: number; // 0..1 intro
   reduced: boolean;
+  dive: number; // click transition: -0.1 (wind-up) .. 1 (panel fills the screen)
 };
 
-const RADIUS = 8;
+import { H, RADIUS, W, fillDistance } from "./dive";
+
 const STEP = 0.75; // radians between planes
-const W = 5.2;
-const H = 3.25;
 
 const vertex = /* glsl */ `
   uniform float uRadius;
   uniform float uVel;
   uniform float uHover;
+  uniform float uFlat;
   varying vec2 vUv;
   void main() {
     vUv = uv;
     vec3 p = position;
     float s = p.x;
-    p.x = uRadius * sin(s / uRadius);
-    p.z = uRadius * (1.0 - cos(s / uRadius));
+    p.x = mix(uRadius * sin(s / uRadius), s, uFlat);
+    p.z = mix(uRadius * (1.0 - cos(s / uRadius)), 0.0, uFlat);
     p.z += sin(uv.y * 3.14159) * uVel * 0.55 + uHover * 0.18;
     p.y += sin(uv.x * 3.14159) * uVel * 0.12;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -43,15 +44,25 @@ const fragment = /* glsl */ `
   uniform float uHover;
   uniform float uReveal;
   uniform float uAlpha;
+  uniform float uWarp;
+  uniform vec3 uTint;
   varying vec2 vUv;
   void main() {
     if (vUv.y > uReveal) discard;
     vec2 uv = (vUv - 0.5) * uScale * (1.0 - uHover * 0.06) + 0.5;
-    float shift = uVel * 0.018;
-    vec3 col;
-    col.r = texture2D(uTex, uv + vec2(shift, 0.0)).r;
-    col.g = texture2D(uTex, uv).g;
-    col.b = texture2D(uTex, uv - vec2(shift, 0.0)).b;
+    float shift = uVel * 0.018 + uWarp * 0.014;
+    // zoom blur towards the centre while diving
+    vec2 dir = uv - 0.5;
+    vec3 col = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+      vec2 o = uv - dir * uWarp * 0.16 * (float(i) / 7.0);
+      col.r += texture2D(uTex, o + vec2(shift, 0.0)).r;
+      col.g += texture2D(uTex, o).g;
+      col.b += texture2D(uTex, o - vec2(shift, 0.0)).b;
+    }
+    col /= 8.0;
+    float edge = smoothstep(0.2, 0.75, length(vUv - 0.5));
+    col += uTint * uWarp * (0.12 + edge * 0.6);
     float grey = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(grey) * 0.3, col, uActive);
     gl_FragColor = vec4(col, uAlpha);
@@ -62,12 +73,14 @@ const fragment = /* glsl */ `
 function Plane({
   index,
   texture,
+  tint,
   state,
   onOpen,
   onHover,
 }: {
   index: number;
   texture: THREE.Texture;
+  tint: string;
   state: React.RefObject<GalleryState>;
   onOpen: (i: number, rect: DOMRect) => void;
   onHover: (i: number) => void;
@@ -88,8 +101,11 @@ function Plane({
       uHover: { value: 0 },
       uReveal: { value: 0 },
       uAlpha: { value: 1 },
+      uFlat: { value: 0 },
+      uWarp: { value: 0 },
+      uTint: { value: new THREE.Color(tint) },
     };
-  }, [texture]);
+  }, [texture, tint]);
 
   useFrame((_, dt) => {
     const s = state.current;
@@ -109,7 +125,10 @@ function Plane({
     uniforms.uVel.value = s.reduced ? 0 : (m.parent?.userData.vel ?? 0);
     const delay = Math.abs(index - Math.round(s.progress)) * 0.12;
     uniforms.uReveal.value = Math.min(1, Math.max(0, (s.reveal - delay) / (1 - Math.min(0.6, delay))));
-    const alphaTarget = s.leaving >= 0 && s.leaving !== index ? 0 : 1;
+    const mine = s.leaving === index;
+    uniforms.uFlat.value = mine ? THREE.MathUtils.smoothstep(s.dive, 0, 0.55) : 0;
+    uniforms.uWarp.value = mine && !s.reduced ? (m.parent?.userData.warp ?? 0) : 0;
+    const alphaTarget = s.leaving >= 0 && !mine ? 0 : 1;
     uniforms.uAlpha.value += (alphaTarget - uniforms.uAlpha.value) * Math.min(1, dt * 8);
   });
 
@@ -147,10 +166,13 @@ function Plane({
   );
 }
 
-function Ring({ covers, state, onOpen, onHover }: { covers: string[]; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void }) {
+function Ring({ covers, colors, onReady, state, onOpen, onHover }: { covers: string[]; colors: string[]; onReady: () => void; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void }) {
   const textures = useTexture(covers);
   const group = useRef<THREE.Group>(null);
   const mouse = useRef({ x: 0, y: 0 });
+  const lastDive = useRef(0);
+  const frames = useRef(0);
+  const { size } = useThree();
 
   textures.forEach((t) => {
     t.colorSpace = THREE.SRGBColorSpace;
@@ -161,7 +183,9 @@ function Ring({ covers, state, onOpen, onHover }: { covers: string[]; state: Rea
     const g = group.current;
     const s = state.current;
     if (!g || !s) return;
-    const target = s.progress * STEP;
+    if (frames.current < 3 && ++frames.current === 3) onReady(); // textures are in and shaders compiled
+    // while opening a project the ring turns to it, whatever the scroll does
+    const target = (s.leaving >= 0 ? s.leaving : s.progress) * STEP;
     // rotation lives on the group itself, never in a prop: a re-render must not reset it
     if (g.userData.rot === undefined) g.userData.rot = target;
     const rot = g.userData.rot ?? target;
@@ -172,23 +196,87 @@ function Ring({ covers, state, onOpen, onHover }: { covers: string[]; state: Rea
     // gentle camera parallax with the pointer
     mouse.current.x += (pointer.x - mouse.current.x) * Math.min(1, dt * 3);
     mouse.current.y += (pointer.y - mouse.current.y) * Math.min(1, dt * 3);
+    // dive speed -> warp (blur, glow, streaks)
+    if (frames.current <= 1) lastDive.current = s.dive; // no warp spike when the gallery opens mid-dive
+    const speed = Math.abs(s.dive - lastDive.current) / Math.max(dt, 0.001);
+    lastDive.current = s.dive;
+    const wt = Math.min(1, speed * 0.45);
+    const w0 = g.userData.warp ?? 0;
+    g.userData.warp = w0 + (wt - w0) * Math.min(1, dt * (wt > w0 ? 14 : 5));
     if (!s.reduced) {
-      camera.position.x = mouse.current.x * 0.25;
-      camera.position.y = mouse.current.y * 0.18;
-      camera.lookAt(0, 0.1, -RADIUS);
+      // distance at which the flattened panel covers the whole viewport
+      const fill = fillDistance(size.width / size.height);
+      const d = s.dive;
+      const dp = Math.max(0, d);
+      const cy = 0.3 + RADIUS * Math.sin(0.04); // centre of the front panel
+      camera.position.x = mouse.current.x * 0.25 * (1 - dp);
+      camera.position.y = mouse.current.y * 0.18 * (1 - dp) + cy * dp;
+      camera.position.z = 0.01 - d * (RADIUS - fill);
+      camera.lookAt(0, 0.1 + (cy - 0.1) * dp, -RADIUS);
+      camera.rotation.z = Math.sin(dp * Math.PI) * 0.05;
     }
   });
 
   return (
     <group ref={group} position={[0, 0.3, 0]} rotation={[0.04, 0, 0]}>
       {textures.map((t, i) => (
-        <Plane key={i} index={i} texture={t} state={state} onOpen={onOpen} onHover={onHover} />
+        <Plane key={i} index={i} texture={t} tint={colors[i]} state={state} onOpen={onOpen} onHover={onHover} />
       ))}
+      <Streaks state={state} />
     </group>
   );
 }
 
-export default function Gallery({ running, ...props }: { covers: string[]; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void; running: boolean }) {
+const rnd = (k: number) => {
+  const x = Math.sin(k * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+// light streaks the camera flies through while diving
+function Streaks({ state }: { state: React.RefObject<GalleryState> }) {
+  const lines = useRef<THREE.LineSegments>(null);
+  const N = 320;
+  const base = useMemo(() => {
+    const b = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const a = rnd(i) * Math.PI * 2;
+      const r = 0.9 + rnd(i + 0.5) * 4.5;
+      b[i * 3] = Math.cos(a) * r;
+      b[i * 3 + 1] = 0.25 + Math.sin(a) * r * 0.7;
+      b[i * 3 + 2] = 1 - rnd(i + 0.25) * 9;
+    }
+    return b;
+  }, []);
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+    return g;
+  }, []);
+  useFrame(() => {
+    const l = lines.current;
+    const s = state.current;
+    if (!l || !s) return;
+    const w = s.leaving >= 0 && !s.reduced ? (l.parent?.userData.warp ?? 0) : 0;
+    l.visible = w > 0.01;
+    if (!l.visible) return;
+    const attr = l.geometry.attributes.position as THREE.BufferAttribute;
+    const pos = attr.array as Float32Array;
+    const len = 0.2 + w * 2.6;
+    for (let i = 0; i < N; i++) {
+      const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
+      pos.set([x, y, z, x, y, z + len], i * 6);
+    }
+    attr.needsUpdate = true;
+    (l.material as THREE.LineBasicMaterial).opacity = w * 0.55;
+  });
+  return (
+    <lineSegments ref={lines} geometry={geo} frustumCulled={false} visible={false}>
+      <lineBasicMaterial color="#ffffff" transparent depthWrite={false} opacity={0} />
+    </lineSegments>
+  );
+}
+
+export default function Gallery({ running, ...props }: { covers: string[]; colors: string[]; onReady: () => void; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void; running: boolean }) {
   return (
     <Canvas
       camera={{ position: [0, 0, 0.01], fov: 52, near: 0.01, far: 40 }}

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
-import type { Media, Project } from "@/data/projects";
+import { BASE, type Media, type Project } from "@/data/projects";
+import { backBox, placeBox, standIn, startBackDive } from "./gallery/dive";
 import { FadeUp, SplitReveal, Wipe } from "./Motion";
 import LoopVideo from "./LoopVideo";
 
@@ -45,6 +46,56 @@ export default function ProjectView({ project: p, others }: { project: Project; 
 
   const router = useRouter();
   const primary = p.links[0];
+  const page = useRef<HTMLElement>(null);
+
+  // Going back to the gallery: the cover fades in over the page; the gallery then
+  // starts inside this project's panel and pulls back out (HomeExperience reads "gallery-from").
+  useEffect(() => {
+    sessionStorage.setItem("gallery-from", p.slug);
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a");
+      if (!a || a.target === "_blank") return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname !== `${BASE}/` || url.hash === "#sobre") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return router.push("/");
+      router.prefetch("/");
+      window.dispatchEvent(new CustomEvent("cursor", { detail: "" }));
+      // 1) if the page is scrolled, it rises back to the top; 2) the big picture there morphs into the
+      // gallery panel while the camera pulls back; the gallery picks the same tween up after the route change
+      const go = () => {
+        const r = hero.current?.getBoundingClientRect();
+        const from = r && r.bottom > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+        const back = startBackDive(p.slug, p.cover, from);
+        const el = standIn(p.cover);
+        const field = el.querySelector<HTMLElement>("[data-field]")!;
+        gsap.fromTo(field, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.in" });
+        const follow = () => placeBox(el, backBox(back, innerWidth, innerHeight));
+        follow();
+        gsap.ticker.add(follow);
+        window.setTimeout(() => {
+          gsap.ticker.remove(follow);
+          router.push("/");
+        }, 360);
+      };
+      const lenis = (window as unknown as { lenis?: { scrollTo: (y: number, o: object) => void } }).lenis;
+      if (window.scrollY > 4 && lenis) {
+        lenis.scrollTo(0, {
+          duration: gsap.utils.clamp(0.6, 1.2, window.scrollY / 3500),
+          easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+          force: true,
+          onComplete: go,
+        });
+      } else {
+        window.scrollTo(0, 0);
+        go();
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [p.slug, p.cover, router]);
 
   // Same move as the gallery: the card's picture grows to fill the screen, then the next page takes over.
   const openProject = (e: React.MouseEvent<HTMLAnchorElement>, slug: string) => {
@@ -72,7 +123,7 @@ export default function ProjectView({ project: p, others }: { project: Project; 
   };
 
   return (
-    <main className="relative z-20 bg-[var(--bg)]">
+    <main ref={page} className="relative z-20 bg-[var(--bg)]">
       {/* hero */}
       <div className="flex min-h-svh flex-col pt-[calc(var(--margin)*2+1.75rem)]">
         <div ref={hero} className="relative min-h-[50svh] flex-1 overflow-hidden" style={{ background: p.color }}>
