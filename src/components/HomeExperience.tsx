@@ -180,13 +180,28 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     };
 
     // trackpad / horizontal wheel: sideways swipes turn the ring too, then it settles on a project
+    // Vertical scroll always wins: a vertical wheel cancels any pending settle and, for a moment, sideways input is
+    // ignored (trackpad momentum keeps sending deltaX after the fingers have moved on to scrolling down).
     let idle = 0;
     let swipeDir = 0;
+    let lastVertical = -1e9;
     const onWheel = (e: WheelEvent) => {
-      if (!inGallery() || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 1) return;
+      const ax = Math.abs(e.deltaX);
+      const ay = Math.abs(e.deltaY);
+      if (ay > ax) {
+        if (ay > 2) {
+          lastVertical = e.timeStamp;
+          window.clearTimeout(idle);
+        }
+        return;
+      }
+      if (!inGallery() || ax < ay * 1.2 || ax < 1 || e.timeStamp - lastVertical < 350) return;
       e.preventDefault();
       swipeDir = Math.sign(e.deltaX);
-      setScroll(Math.max(section.current!.offsetTop, scrollNow() + e.deltaX * (step() / (window.innerWidth * 0.5))));
+      // sideways turns the ring only between the first and the last project, never into the exit towards "Sobre"
+      const top = section.current!.offsetTop;
+      const end = top + step() * (n - 1);
+      setScroll(Math.min(end, Math.max(top, scrollNow() + e.deltaX * (step() / (window.innerWidth * 0.5)))));
       window.clearTimeout(idle);
       idle = window.setTimeout(() => settle(swipeDir), 140);
     };
