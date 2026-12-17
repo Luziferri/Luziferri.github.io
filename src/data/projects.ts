@@ -159,8 +159,8 @@ export const projects: Project[] = [
     },
     cover: "pocketbook/cover.jpg",
     media: [
-      { type: "image", src: "pocketbook/phone.jpg", alt: "Pocketbook no telemóvel: capa do binder Blaziken", caption: "No telemóvel, a capa do binder antes de abrir.", portrait: true },
-      { type: "image", src: "pocketbook/binder.jpg", alt: "Pocketbook no computador: capa do binder", caption: "A mesma coleção no browser do computador." },
+      { type: "image", src: "pocketbook/phone.jpg", alt: "Pocketbook no telemóvel em modo escuro: capa do binder Blaziken", caption: "No telemóvel, em modo escuro, a capa do binder antes de abrir.", portrait: true },
+      { type: "image", src: "pocketbook/binder.jpg", alt: "Pocketbook no computador em modo escuro: capa do binder", caption: "A mesma coleção no computador, em modo escuro." },
     ],
     links: [
       { label: "Descarregar o APK", href: `${gh("pocketbook")}/releases/latest` },
@@ -186,8 +186,8 @@ export const projects: Project[] = [
         text: "A JavaScript web app, packaged for Android with Capacitor. Cards, images and prices come from TCGdex, and the scan runs Tesseract.js on the phone itself. Data is stored locally.",
       },
       media: [
-        { alt: "Pocketbook on a phone: Blaziken binder cover", caption: "On the phone, the binder cover before opening it." },
-        { alt: "Pocketbook on a computer: binder cover", caption: "The same collection in a desktop browser." },
+        { alt: "Pocketbook on a phone in dark mode: Blaziken binder cover", caption: "On the phone, in dark mode, the binder cover before opening it." },
+        { alt: "Pocketbook on a computer in dark mode: binder cover", caption: "The same collection on a computer, in dark mode." },
       ],
       links: ["Download the APK", "Code on GitHub"],
     },
@@ -384,7 +384,7 @@ export const projects: Project[] = [
     },
     cover: "floatpng/cover.jpg",
     media: [
-      { type: "image", src: "floatpng/panel.jpg", alt: "Painel do FloatPNG com duas imagens", caption: "O painel: tamanho, brilho, flutuar, espelhar e fixar, por imagem.", portrait: true },
+      { type: "image", src: "floatpng/panel.jpg", alt: "Painel do FloatPNG com três imagens a flutuar", caption: "O painel: tamanho, brilho, flutuar, espelhar e fixar, por imagem.", portrait: true },
     ],
     links: [
       { label: "Descarregar", href: `${gh("floatpng")}/releases/latest` },
@@ -407,7 +407,7 @@ export const projects: Project[] = [
         title: "How it was built",
         text: "Electron, with a transparent window for each image and a small panel to manage them. There are builds for Mac (Apple silicon and Intel) and Windows, as an installer or portable.",
       },
-      media: [{ alt: "FloatPNG panel with two images", caption: "The panel: size, glow, float, mirror and pin, per image." }],
+      media: [{ alt: "FloatPNG panel with three floating images", caption: "The panel: size, glow, float, mirror and pin, per image." }],
       links: ["Download", "Code on GitHub"],
     },
   },
