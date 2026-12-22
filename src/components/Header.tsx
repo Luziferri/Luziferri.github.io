@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { plainClick } from "@/lib/click";
 import { setLang, useLang, useT, type Lang } from "@/lib/i18n";
 
 export default function Header() {
@@ -35,7 +36,7 @@ export default function Header() {
   const travel = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     const target = document.getElementById(id);
     const lenis = (window as unknown as { lenis?: { scrollTo: (t: HTMLElement | number, o?: object) => void } }).lenis;
-    if (!target) return; // another page: let the link navigate
+    if (!target || !plainClick(e)) return; // another page: let the link navigate
     e.preventDefault();
     history.replaceState(null, "", `#${id}`);
     if (!lenis || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return target.scrollIntoView();
@@ -56,7 +57,7 @@ export default function Header() {
       <Link href="/" className="display text-[length:var(--step-body)]">
         Ricardo
       </Link>
-      <nav aria-label={t("Principal", "Main")} className="flex items-center gap-6 md:gap-10">
+      <nav aria-label={t("Principal", "Main")} className="flex items-center gap-3 sm:gap-6 md:gap-10">
         <Link className="link" href="/#projetos" onClick={(e) => travel(e, "projetos")}>
           {t("Projetos", "Work")}
         </Link>

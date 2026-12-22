@@ -130,6 +130,31 @@ export function Parallax({ children, className, speed = 0.12 }: { children: Reac
   );
 }
 
+/** A picture that stands up out of the page as it scrolls in, while what is inside it drifts at its own rate. */
+export function Depth({ children, className, turn = 0 }: { children: ReactNode; className?: string; turn?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGSAP(
+    () => {
+      if (window.matchMedia(NO_MOTION).matches) return;
+      const el = ref.current!;
+      const plane = el.firstElementChild!;
+      gsap.fromTo(
+        plane,
+        { transformPerspective: 1100, rotationX: 38, rotationY: turn, z: -260, yPercent: 10 },
+        { transformPerspective: 1100, rotationX: 0, rotationY: 0, z: 0, yPercent: 0, ease: "power2.out", transformOrigin: "50% 100%", scrollTrigger: { trigger: el, start: "top bottom", end: "top 38%", scrub: 0.6 } },
+      );
+      const img = el.querySelector("[data-drift]");
+      if (img) gsap.fromTo(img, { yPercent: -5, scale: 1.12 }, { yPercent: 5, scale: 1.12, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true } });
+    },
+    { scope: ref },
+  );
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  );
+}
+
 /** Clip-path wipe from the bottom when it enters the viewport. */
 export function Wipe({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -148,5 +173,50 @@ export function Wipe({ children, className }: { children: ReactNode; className?:
     <div ref={ref} className={className}>
       {children}
     </div>
+  );
+}
+
+/** A picture that starts small and tilted, and has taken the whole width by the time it reaches the middle. */
+export function Expand({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGSAP(
+    () => {
+      if (window.matchMedia(NO_MOTION).matches) return;
+      const el = ref.current!;
+      gsap.fromTo(
+        el.firstElementChild,
+        { transformPerspective: 1300, rotationX: 34, scale: 0.6, yPercent: 6 },
+        { transformPerspective: 1300, rotationX: 0, scale: 1, yPercent: 0, ease: "power1.out", scrollTrigger: { trigger: el, start: "top bottom", end: "center 52%", scrub: 0.5 } },
+      );
+    },
+    { scope: ref },
+  );
+  return (
+    <div ref={ref} className={`overflow-clip ${className ?? ""}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Rows that come forward and light up as they cross the middle of the screen, and step back once passed. */
+export function FocusRows({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLUListElement>(null);
+  useGSAP(
+    () => {
+      if (window.matchMedia(NO_MOTION).matches) return;
+      for (const row of Array.from(ref.current!.children)) {
+        gsap
+          .timeline({ defaults: { ease: "none", transformPerspective: 900 }, scrollTrigger: { trigger: row, start: "top 92%", end: "bottom 12%", scrub: 0.4 } })
+          .fromTo(row, { opacity: 0.2, rotationX: -38, z: -140, transformOrigin: "0% 50%" }, { opacity: 1, rotationX: 0, z: 0, duration: 0.36 })
+          .to(row, { opacity: 1, duration: 0.3 })
+          .to(row, { opacity: 0.25, rotationX: 24, z: -100, duration: 0.34 });
+      }
+    },
+    { scope: ref },
+  );
+  return (
+    <ul ref={ref} className={className}>
+      {children}
+    </ul>
   );
 }

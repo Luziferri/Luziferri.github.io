@@ -11,7 +11,7 @@ export default function LoopVideo({ src, poster, label, className }: { src: stri
   const [playing, setPlaying] = useState(true);
   const toggle = () => {
     const v = ref.current!;
-    if (v.paused) void v.play();
+    if (v.paused) v.play().catch(() => {}); // interrupted by a pause
     else v.pause();
   };
   return (

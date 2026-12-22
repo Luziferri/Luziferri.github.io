@@ -1,53 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useT } from "@/lib/i18n";
-import { FadeUp, ScrubWords, SplitReveal, Wipe } from "./Motion";
+import Making from "./Making";
+import { Expand, FadeUp, ScrubWords, SplitReveal } from "./Motion";
+import Services from "./Services";
 import type { Repo } from "@/lib/github";
 import { asset, CONTACT } from "@/data/projects";
 import LoopVideo from "./LoopVideo";
 
-type Service = { pt: [string, string]; en: [string, string]; stack: string; projects: { slug: string; name: string }[] };
-
-// What I build, each line proven by the projects in the gallery.
-const SERVICES: Service[] = [
-  {
-    pt: ["Apps nativas para Mac", "Utilitários em Swift que vivem no sistema: leves na bateria, sem pedir permissões que não precisam."],
-    en: ["Native Mac apps", "Swift utilities that live in the system: light on battery, never asking for permissions they don't need."],
-    stack: "Swift · AppKit",
-    projects: [{ slug: "snowglade", name: "Snowglade" }],
-  },
-  {
-    pt: ["Apps de desktop multiplataforma", "Uma base de código para macOS e Windows, com instaladores e atualizações."],
-    en: ["Cross-platform desktop apps", "One codebase for macOS and Windows, with installers and updates."],
-    stack: "Electron · React · SQLite",
-    projects: [
-      { slug: "lecturenote", name: "LectureNote" },
-      { slug: "floatpng", name: "FloatPNG" },
-    ],
-  },
-  {
-    pt: ["Mobile e web", "Apps web que funcionam sem internet e chegam ao Android como app instalável."],
-    en: ["Mobile and web", "Web apps that work offline and ship to Android as an installable app."],
-    stack: "JavaScript · Capacitor",
-    projects: [{ slug: "pocketbook", name: "Pocketbook" }],
-  },
-  {
-    pt: ["Extensões de browser", "Extensões para o Chrome, publicadas na Chrome Web Store e usadas todos os dias."],
-    en: ["Browser extensions", "Chrome extensions, published on the Chrome Web Store and used every day."],
-    stack: "JavaScript · Manifest V3",
-    projects: [{ slug: "poke-idle", name: "Poké Idle" }],
-  },
-  {
-    pt: ["Sistemas internos e servidores", "Ferramentas de gestão para negócios, alojadas no próprio servidor e fechadas à internet."],
-    en: ["Internal systems and servers", "Business tools, hosted on the client's own server and closed to the internet."],
-    stack: "Python · Flask · Docker",
-    projects: [{ slug: "erp-stock", name: "ERP Stock" }],
-  },
-];
+const Pile = dynamic(() => import("./gallery/Pile"), { ssr: false });
 
 export default function About({ others, total }: { others: Repo[]; total: number }) {
   const t = useT();
@@ -72,7 +38,7 @@ export default function About({ others, total }: { others: Repo[]; total: number
   return (
     <div ref={card} className="relative z-20 overflow-clip bg-[var(--surface)]" style={{ transformOrigin: "50% 0%" }}>
       {/* about: statement left, the person right, then the facts across the page */}
-      <section id="sobre" aria-labelledby="sobre-h" className="px-[var(--margin)] pb-[clamp(96px,12vw,200px)] pt-[clamp(120px,14vw,220px)]">
+      <section id="sobre" aria-labelledby="sobre-h" className="px-[var(--margin)] pb-[clamp(64px,7vw,120px)] pt-[clamp(120px,14vw,220px)]">
         <div className="grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-[var(--margin)]">
           <div>
             <SplitReveal as="h2" id="sobre-h" onScroll text={t("Do problema à app publicada", "From problem to published app")} className="max-w-[13ch] text-[length:var(--step-head)] font-semibold leading-[0.95] tracking-[-0.03em]" />
@@ -103,81 +69,30 @@ export default function About({ others, total }: { others: Repo[]; total: number
           </FadeUp>
         </div>
 
-        <FadeUp className="mt-[clamp(64px,8vw,128px)] grid grid-cols-1 gap-y-10 sm:grid-cols-3 sm:gap-[var(--margin)]">
+        <FadeUp className="mt-[clamp(80px,10vw,160px)] flex flex-wrap items-end justify-between gap-x-[var(--margin)] gap-y-12">
           {[
-            ["6", t("apps publicadas, todas em uso", "published apps, all in use")],
-            ["4", t("plataformas: macOS, Windows, Android e browser", "platforms: macOS, Windows, Android and the browser")],
-            ["100%", t("do código aberto no GitHub", "of the code open on GitHub")],
-          ].map(([n, label]) => (
-            <div key={label} className="bg-[var(--bg)] p-[clamp(20px,2.4vw,36px)]">
-              <p className="display text-[length:clamp(3rem,2rem+4vw,6.5rem)] leading-[0.85]">{n}</p>
-              <p className="mt-4 max-w-[24ch] leading-[1.4]">{label}</p>
+            ["6", t("apps publicadas, todas em uso", "published apps, all in use"), "text-[clamp(7rem,21vw,22rem)]"],
+            ["4", t("plataformas: macOS, Windows, Android e browser", "platforms: macOS, Windows, Android and the browser"), "text-[clamp(5rem,13vw,14rem)]"],
+            ["100%", t("do código aberto no GitHub", "of the code open on GitHub"), "text-[clamp(4rem,9vw,10rem)]"],
+          ].map(([n, label, size]) => (
+            <div key={label}>
+              <p className={`display -ml-[0.05em] leading-[0.75] ${size}`}>{n}</p>
+              <p className="mt-6 max-w-[24ch] leading-[1.4]">{label}</p>
             </div>
           ))}
         </FadeUp>
-
-        <div className="mt-[clamp(80px,10vw,160px)] grid gap-[var(--margin)] md:auto-rows-[clamp(240px,26vw,400px)] md:grid-cols-3">
-          <Wipe className="md:col-span-2">
-            <figure className="flex h-full flex-col">
-              <LoopVideo src={asset("snowglade/demo.mp4")} poster={asset("snowglade/demo-poster.jpg")} label={t("Snowglade: neve a acumular no topo das janelas", "Snowglade: snow piling up on top of windows")} className="h-[56vw] min-h-0 flex-1 md:h-auto" />
-              <figcaption className="mt-3 text-[length:var(--step-small)] text-[var(--muted)]">{t("Snowglade a correr num Mac.", "Snowglade running on a Mac.")}</figcaption>
-            </figure>
-          </Wipe>
-          <Wipe>
-            <figure className="flex h-full flex-col">
-              <img src={asset("pocketbook/binder.jpg")} alt={t("Pocketbook: capa de um binder no browser", "Pocketbook: a binder cover in the browser")} loading="lazy" className="h-[56vw] w-full min-h-0 flex-1 object-cover md:h-auto" />
-              <figcaption className="mt-3 text-[length:var(--step-small)] text-[var(--muted)]">{t("Pocketbook, um binder de cartas.", "Pocketbook, a card binder.")}</figcaption>
-            </figure>
-          </Wipe>
-          <Wipe>
-            <figure className="flex h-full flex-col">
-              <img src={asset("erp-stock/stock.jpg")} alt={t("ERP Stock: lista de produtos de um fornecedor", "ERP Stock: a supplier's product list")} loading="lazy" className="h-[56vw] w-full min-h-0 flex-1 object-cover object-left-top md:h-auto" />
-              <figcaption className="mt-3 text-[length:var(--step-small)] text-[var(--muted)]">{t("ERP Stock, em produção numa loja.", "ERP Stock, in production at a shop.")}</figcaption>
-            </figure>
-          </Wipe>
-          <Wipe className="md:col-span-2">
-            <figure className="flex h-full flex-col">
-              <img src={asset("lecturenote/cover.jpg")} alt={t("LectureNote: lista de aulas gravadas", "LectureNote: list of recorded lectures")} loading="lazy" className="h-[56vw] w-full min-h-0 flex-1 object-cover object-left-top md:h-auto" />
-              <figcaption className="mt-3 text-[length:var(--step-small)] text-[var(--muted)]">{t("LectureNote, com as aulas de um semestre.", "LectureNote, with a whole semester of lectures.")}</figcaption>
-            </figure>
-          </Wipe>
-        </div>
       </section>
 
-      {/* services: one row per kind of work, each pointing at the project that proves it */}
-      <section id="servicos" aria-labelledby="servicos-h" className="bg-[var(--bg)] px-[var(--margin)] py-[clamp(96px,12vw,200px)]">
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-[var(--margin)]">
-          <div className="lg:sticky lg:top-[clamp(96px,10vw,140px)] lg:self-start">
-            <SplitReveal as="h2" id="servicos-h" onScroll text={t("O que faço", "What I do")} className="text-[length:var(--step-head)] font-semibold leading-[0.95] tracking-[-0.03em]" />
-            <p className="mt-6 max-w-[34ch] leading-[1.55] text-[var(--muted)]">
-              {t("Cinco tipos de trabalho, cada um com uma app publicada que o prova.", "Five kinds of work, each backed by a published app.")}
-            </p>
-          </div>
-          <ul className="flex flex-col">
-            {SERVICES.map((s) => {
-              const [title, text] = t(s.pt, s.en);
-              return (
-                <li key={s.stack} className="group -mx-4 px-4 py-7 transition-colors duration-300 hover:bg-[var(--surface)] md:py-9">
-                  <FadeUp className="grid gap-3 md:grid-cols-[1fr_1fr] md:gap-8">
-                    <h3 className="text-[length:var(--step-lead)] leading-[1.1]">{title}</h3>
-                    <div className="flex flex-col gap-3">
-                      <p className="leading-[1.55]">{text}</p>
-                      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[length:var(--step-small)]">
-                        <span className="text-[var(--muted)]">{s.stack}</span>
-                        {s.projects.map((p) => (
-                          <Link key={p.slug} href={`/projetos/${p.slug}/`} className="link">
-                            {p.name}
-                          </Link>
-                        ))}
-                      </p>
-                    </div>
-                  </FadeUp>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
+      <Making />
+
+      <Expand className="mt-[clamp(80px,10vw,160px)]">
+        <figure>
+          <LoopVideo src={asset("snowglade/demo.mp4")} poster={asset("snowglade/demo-poster.jpg")} label={t("Snowglade: neve a acumular no topo das janelas", "Snowglade: snow piling up on top of windows")} className="aspect-video w-full" />
+          <figcaption className="px-[var(--margin)] py-4 text-[length:var(--step-small)]">{t("Snowglade a correr num Mac: a neve assenta no topo das janelas.", "Snowglade running on a Mac: the snow settles on top of the windows.")}</figcaption>
+        </figure>
+      </Expand>
+
+      <Services />
 
       {others.length > 0 && (
         <section aria-labelledby="mais-h" className="px-[var(--margin)] pt-[clamp(96px,12vw,200px)]">
@@ -194,7 +109,7 @@ export default function About({ others, total }: { others: Repo[]; total: number
       )}
 
       {/* the close: a real invitation, then the name across the page */}
-      <footer id="contacto" aria-labelledby="contacto-h" className="overflow-hidden px-[var(--margin)] pb-[var(--margin)] pt-[clamp(96px,10vw,160px)]">
+      <footer id="contacto" aria-labelledby="contacto-h" className="overflow-clip px-[var(--margin)] pb-[var(--margin)] pt-[clamp(96px,10vw,160px)]">
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr] md:items-end md:gap-[var(--margin)]">
           <SplitReveal as="h2" id="contacto-h" onScroll text={t("Tem um projeto em mente?", "Have a project in mind?")} className="max-w-[12ch] text-[length:var(--step-head)] font-semibold leading-[0.95] tracking-[-0.03em]" />
           <FadeUp className="flex max-w-[40ch] flex-col items-start gap-6">
@@ -210,7 +125,14 @@ export default function About({ others, total }: { others: Repo[]; total: number
           </FadeUp>
         </div>
 
-        <div className="mt-[clamp(80px,10vw,160px)] flex flex-wrap items-end justify-between gap-6 pb-6 text-[length:var(--step-small)]">
+        {/* one object from each app lands on the name; the pointer pushes them about */}
+        <div className="relative -mx-[var(--margin)] mt-6 h-[clamp(260px,34vw,560px)]">
+          <div className="absolute inset-x-0 -bottom-[0.6vw] top-0">
+            <Pile />
+          </div>
+        </div>
+        <p className="display text-[length:calc((100vw-2*var(--margin))/6.5)] leading-[0.8]">Luziferri</p>
+        <div className="mt-10 flex flex-wrap items-end justify-between gap-6 text-[length:var(--step-small)]">
           <nav aria-label={t("Rodapé", "Footer")} className="flex flex-wrap gap-x-8 gap-y-2">
             <Link className="link" href="/#projetos">
               {t("Projetos", "Work")}
@@ -227,7 +149,6 @@ export default function About({ others, total }: { others: Repo[]; total: number
           </nav>
           <p className="text-[var(--muted)]" suppressHydrationWarning>© {new Date().getFullYear()} Ricardo</p>
         </div>
-        <SplitReveal as="p" onScroll text="Luziferri" className="display text-[14.6vw] leading-[0.8]" />
       </footer>
     </div>
   );

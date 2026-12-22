@@ -24,6 +24,8 @@ export type Project = {
   color: string; // fundo da página do projeto e da transição
   stack: string[];
   platforms: string;
+  /** the open source project this one is built on, credited next to the facts */
+  basedOn?: { name: string; by: string; href: string };
   body: string[];
   /** O que a app faz, em pontos curtos. */
   features: Feature[];
@@ -82,9 +84,10 @@ export const projects: Project[] = [
     color: "#1b2340",
     stack: ["Swift", "AppKit"],
     platforms: "macOS",
+    basedOn: { name: "Griswold", by: "Chris Kearney", href: "https://github.com/chriskearney/griswold" },
     body: [
       "A neve cai sobre o ambiente de trabalho e acumula no topo de cada janela. Abanas uma janela e a neve cai; arrastas e ela leva a neve consigo.",
-      "Tem limpa-neve, boneco de neve, guerra de bolas de neve, globo de neve, tempo real e onze papéis de parede. Corre a 30 fps em bateria e para sozinha em ecrã inteiro. Baseado no Griswold (MIT).",
+      "Tem limpa-neve, boneco de neve, guerra de bolas de neve, globo de neve, tempo real e onze papéis de parede. Corre a 30 fps em bateria e para sozinha em ecrã inteiro.",
     ],
     features: [
       { title: "Neve que assenta", text: "Acumula no topo de cada janela. Abanas a janela e a neve cai; arrastas e ela vai junto." },
@@ -96,7 +99,7 @@ export const projects: Project[] = [
     ],
     how: {
       title: "Como foi feita",
-      text: "Escrita em Swift com AppKit, a partir do Griswold (MIT). A app lê a posição das janelas abertas e desenha a neve numa camada transparente por cima de tudo, sem tocar nas outras apps. Os extras desbloqueiam com uma licença assinada.",
+      text: "Em Swift com AppKit, por cima do Griswold, a app de código aberto de Chris Kearney (licença MIT). A base é dele: a neve que assenta nas janelas, as luzes e a poupança de bateria. Eu acrescentei o tempo real, o limpa-neve, a guerra de bolas de neve, o globo de neve e os papéis de parede. A app lê a posição das janelas abertas e desenha a neve numa camada transparente por cima de tudo, sem tocar nas outras apps. Os extras desbloqueiam com uma licença assinada.",
     },
     cover: "snowglade/cover.jpg",
     media: [
@@ -110,7 +113,7 @@ export const projects: Project[] = [
       tagline: "Snow that settles on top of your Mac's windows.",
       body: [
         "Snow falls over the desktop and piles up on top of every window. Shake a window and the snow drops off; drag it and the snow comes along.",
-        "It has a snow plough, a snowman, snowball fights, a snow globe, live weather and eleven wallpapers. It runs at 30 fps on battery and pauses by itself in full screen. Based on Griswold (MIT).",
+        "It has a snow plough, a snowman, snowball fights, a snow globe, live weather and eleven wallpapers. It runs at 30 fps on battery and pauses by itself in full screen.",
       ],
       features: [
         { title: "Snow that settles", text: "It builds up on top of every window. Shake the window and it falls; drag it and the snow goes with it." },
@@ -122,7 +125,7 @@ export const projects: Project[] = [
       ],
       how: {
         title: "How it was built",
-        text: "Written in Swift with AppKit, starting from Griswold (MIT). The app reads where the open windows are and draws the snow on a transparent layer above everything, without touching other apps. The extras unlock with a signed licence.",
+        text: "In Swift with AppKit, on top of Griswold, the open source app by Chris Kearney (MIT licence). The base is his: the snow that settles on windows, the lights and the battery saving. I added the live weather, the snow plough, the snowball fights, the snow globe and the wallpapers. The app reads where the open windows are and draws the snow on a transparent layer above everything, without touching other apps. The extras unlock with a signed licence.",
       },
       media: [
         { alt: "Video: snow piling up on top of windows", caption: "Ten seconds of snow settling and falling." },

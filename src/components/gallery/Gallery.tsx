@@ -1,9 +1,10 @@
 "use client";
 
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useTexture } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { PerformanceMonitor, useTexture } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export type GalleryState = {
   progress: number; // 0 .. n-1, from scroll
@@ -14,9 +15,10 @@ export type GalleryState = {
   dive: number; // click transition: -0.1 (wind-up) .. 1 (panel fills the screen)
 };
 
-import { H, RADIUS, W, fillDistance } from "./dive";
-
-const STEP = 0.75; // radians between planes
+import { H, RADIUS, W, deepOf, fillDistance } from "./dive";
+import Floor from "./Floor";
+import Warm from "./Warm";
+import { STEP, SnowCap, World, rnd, type Rig } from "./Worlds";
 
 const vertex = /* glsl */ `
   uniform float uRadius;
@@ -46,6 +48,7 @@ const fragment = /* glsl */ `
   uniform float uAlpha;
   uniform float uWarp;
   uniform vec3 uTint;
+  uniform vec3 uFog;
   varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -66,17 +69,22 @@ const fragment = /* glsl */ `
     // zoom blur towards the centre while diving
     vec2 dir = uv - 0.5;
     vec3 col = vec3(0.0);
-    for (int i = 0; i < 8; i++) {
-      vec2 o = uv - dir * uWarp * 0.16 * (float(i) / 7.0);
-      col.r += texture2D(uTex, o + vec2(shift, 0.0)).r;
-      col.g += texture2D(uTex, o).g;
-      col.b += texture2D(uTex, o - vec2(shift, 0.0)).b;
+    if (uWarp > 0.004) {
+      for (int i = 0; i < 8; i++) {
+        vec2 o = uv - dir * uWarp * 0.16 * (float(i) / 7.0);
+        col.r += texture2D(uTex, o + vec2(shift, 0.0)).r;
+        col.g += texture2D(uTex, o).g;
+        col.b += texture2D(uTex, o - vec2(shift, 0.0)).b;
+      }
+      col /= 8.0;
+    } else {
+      col = vec3(texture2D(uTex, uv + vec2(shift, 0.0)).r, texture2D(uTex, uv).g, texture2D(uTex, uv - vec2(shift, 0.0)).b);
     }
-    col /= 8.0;
     float edge = smoothstep(0.2, 0.75, length(vUv - 0.5));
     col += uTint * uWarp * (0.12 + edge * 0.6);
     float grey = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(grey) * 0.3, col, uActive);
+    // panels away from the front sink into the air of the scene
+    col = mix(mix(uFog, vec3(grey), 0.2), col, uActive);
     col = mix(col, uTint * 1.5 + 0.3, front * 0.9);
     gl_FragColor = vec4(col, uAlpha * smoothstep(0.0, 0.25, uReveal));
     #include <colorspace_fragment>
@@ -87,6 +95,7 @@ function Plane({
   index,
   texture,
   tint,
+  fog,
   state,
   onOpen,
   onHover,
@@ -94,6 +103,7 @@ function Plane({
   index: number;
   texture: THREE.Texture;
   tint: string;
+  fog: React.RefObject<THREE.Color>;
   state: React.RefObject<GalleryState>;
   onOpen: (i: number, rect: DOMRect) => void;
   onHover: (i: number) => void;
@@ -117,6 +127,7 @@ function Plane({
       uFlat: { value: 0 },
       uWarp: { value: 0 },
       uTint: { value: new THREE.Color(tint) },
+      uFog: { value: new THREE.Color() },
     };
   }, [texture, tint]);
 
@@ -125,16 +136,17 @@ function Plane({
     const m = mesh.current;
     if (!m || !s) return;
     const uniforms = (m.material as THREE.ShaderMaterial).uniforms as typeof initial;
+    uniforms.uFog.value.copy(fog.current);
     const delay = Math.abs(index - Math.round(s.progress)) * 0.12;
     const r = Math.min(1, Math.max(0, (s.reveal - delay) / (1 - Math.min(0.6, delay))));
     uniforms.uReveal.value = r;
-    // intro: each panel arrives from further out and lower, flipped back and rolled, and lands in its slot
+    // intro: each panel arrives from further out and above, flipped back and rolled, and lands in its slot
     const e = s.reduced ? 1 : 1 - Math.pow(1 - r, 4);
     const away = 1 - e;
     const side = index % 2 === 0 ? 1 : -1;
     const a = index * STEP - (m.parent?.userData.rot ?? 0) + (m.parent?.userData.spin ?? 0);
     const rad = RADIUS * (1 + away * 0.55);
-    m.position.set(Math.sin(a) * rad, -away * 2.2, -Math.cos(a) * rad);
+    m.position.set(Math.sin(a) * rad, away * 1.5, -Math.cos(a) * rad);
     m.rotation.set(away * 1.1, -a + away * 0.5 * side, away * 0.35 * side, "YXZ");
     m.visible = r > 0 && Math.abs(a) < Math.PI * 0.6;
     // narrow screens: shrink the panels so the active one fits the width
@@ -185,24 +197,50 @@ function Plane({
   );
 }
 
-function Ring({ covers, colors, onReady, state, onOpen, onHover }: { covers: string[]; colors: string[]; onReady: () => void; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void }) {
+function Ring({ slugs, covers, colors, onReady, state, onOpen, onHover }: { slugs: string[]; covers: string[]; colors: string[]; onReady: () => void; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void }) {
   const textures = useTexture(covers);
   const group = useRef<THREE.Group>(null);
   const mouse = useRef({ x: 0, y: 0 });
   const lastDive = useRef(0);
   const frames = useRef(0);
-  const { size } = useThree();
+  const { size, gl } = useThree();
+  const rig = useRef<Rig>({ rot: 0, spin: 0, mx: 0, my: 0, warm: 0 });
+  const worlds = useRef<THREE.Group>(null);
+  const waited = useRef(0);
+  const told = useRef(false);
+  const fog = useRef(new THREE.Color(deepOf(colors[0])));
+  const swirl = useRef(0);
+  const still = useRef(false);
+  const loose = useRef(1); // how much the pointer may move the camera: none while a panel must match the page
+  const deep = useMemo(() => colors.map((c) => new THREE.Color(deepOf(c))), [colors]);
+  const lamp = useRef<THREE.PointLight>(null);
+  const hues = useMemo(() => colors.map((c) => new THREE.Color(c)), [colors]);
+
+  const env = useMemo(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const t = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    pm.dispose();
+    return t;
+  }, [gl]);
+  useEffect(() => () => env.dispose(), [env]);
 
   textures.forEach((t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
   });
 
-  useFrame(({ pointer, camera }, dt) => {
+  useFrame(({ pointer, camera, scene }, dt) => {
     const g = group.current;
     const s = state.current;
     if (!g || !s) return;
-    if (frames.current < 3 && ++frames.current === 3) onReady(); // textures are in and shaders compiled
+    if (frames.current < 3) frames.current++;
+    // ready once every object is on the GPU. Coming back from a project the ring has to answer at once, and a slow
+    // connection must not hold the page: the objects then join when they are done.
+    waited.current += dt;
+    if (!told.current && frames.current === 3 && (s.leaving >= 0 || rig.current.warm > 0 || waited.current > 4)) {
+      told.current = true;
+      onReady();
+    }
     // while opening a project the ring turns to it, whatever the scroll does
     const target = (s.leaving >= 0 ? s.leaving : s.progress) * STEP;
     // rotation lives on the group itself, never in a prop: a re-render must not reset it
@@ -217,9 +255,26 @@ function Ring({ covers, colors, onReady, state, onOpen, onHover }: { covers: str
     const spinVel = (spin - (g.userData.spin ?? spin)) / Math.max(dt, 0.001) / 2.2;
     g.userData.spin = spin;
     g.userData.spinVel = THREE.MathUtils.clamp(spinVel * 0.5, -1, 1);
-    // gentle camera parallax with the pointer
+    // the air, the floor and the light take the colour of the project in front
+    const at = THREE.MathUtils.clamp(next / STEP, 0, deep.length - 1);
+    const i0 = Math.floor(at);
+    const i1 = Math.min(deep.length - 1, i0 + 1);
+    fog.current.lerpColors(deep[i0], deep[i1], THREE.MathUtils.smoothstep(at - i0, 0.15, 0.85));
+    (scene.background as THREE.Color).copy(fog.current);
+    scene.fog!.color.copy(fog.current);
+    lamp.current?.color.lerpColors(hues[i0], hues[i1], at - i0);
+    still.current = s.reduced;
+    swirl.current = g.userData.vel;
+    // camera parallax with the pointer, plus a slow drift so touch screens feel the depth too
     mouse.current.x += (pointer.x - mouse.current.x) * Math.min(1, dt * 3);
     mouse.current.y += (pointer.y - mouse.current.y) * Math.min(1, dt * 3);
+    loose.current += ((s.leaving >= 0 ? 0 : 1) - loose.current) * Math.min(1, dt * 2.5);
+    if (frames.current <= 1 && s.leaving >= 0) loose.current = 0;
+    const drift = s.reduced ? 0 : performance.now() / 1000;
+    rig.current.rot = next;
+    rig.current.spin = spin;
+    rig.current.mx = s.reduced ? 0 : mouse.current.x + Math.sin(drift * 0.4) * 0.12;
+    rig.current.my = s.reduced ? 0 : mouse.current.y + Math.cos(drift * 0.33) * 0.1;
     // dive speed -> warp (blur, glow, streaks)
     if (frames.current <= 1) lastDive.current = s.dive; // no warp spike when the gallery opens mid-dive
     const speed = Math.abs(s.dive - lastDive.current) / Math.max(dt, 0.001);
@@ -233,8 +288,8 @@ function Ring({ covers, colors, onReady, state, onOpen, onHover }: { covers: str
       const d = s.dive;
       const dp = Math.max(0, d);
       const cy = 0.3 + RADIUS * Math.sin(0.04); // centre of the front panel
-      camera.position.x = mouse.current.x * 0.25 * (1 - dp);
-      camera.position.y = mouse.current.y * 0.18 * (1 - dp) + cy * dp;
+      camera.position.x = rig.current.mx * 1.05 * loose.current * (1 - dp);
+      camera.position.y = rig.current.my * 0.42 * loose.current * (1 - dp) + cy * dp;
       camera.position.z = 0.01 - d * (RADIUS - fill);
       camera.lookAt(0, 0.1 + (cy - 0.1) * dp, -RADIUS);
       camera.rotation.z = Math.sin(dp * Math.PI) * 0.05;
@@ -242,19 +297,33 @@ function Ring({ covers, colors, onReady, state, onOpen, onHover }: { covers: str
   });
 
   return (
-    <group ref={group} position={[0, 0.3, 0]} rotation={[0.04, 0, 0]}>
-      {textures.map((t, i) => (
-        <Plane key={i} index={i} texture={t} tint={colors[i]} state={state} onOpen={onOpen} onHover={onHover} />
-      ))}
-      <Streaks state={state} />
-    </group>
+    <>
+      <color attach="background" args={[deepOf(colors[0])]} />
+      <fog attach="fog" args={[deepOf(colors[0]), 6, 22]} />
+      <primitive object={env} attach="environment" />
+      <directionalLight position={[-4, 7, 3]} intensity={1.15} />
+      <pointLight ref={lamp} position={[0, 3.2, -5]} intensity={14} distance={16} />
+      <Floor fog={fog} vel={swirl} still={still} />
+      <Suspense fallback={null}>
+        <group ref={worlds}>
+          {slugs.map((slug, i) => (
+            <group key={slug}>
+              <World slug={slug} index={i} state={state} rig={rig} />
+            </group>
+          ))}
+        </group>
+        <Warm worlds={worlds} rig={rig} still={() => state.current.reduced} held={() => state.current.leaving >= 0} />
+      </Suspense>
+      <group ref={group} position={[0, 0.3, 0]} rotation={[0.04, 0, 0]}>
+        {textures.map((t, i) => (
+          <Plane key={i} index={i} texture={t} tint={colors[i]} fog={fog} state={state} onOpen={onOpen} onHover={onHover} />
+        ))}
+        {slugs.includes("snowglade") && <SnowCap index={slugs.indexOf("snowglade")} state={state} rig={rig} />}
+        <Streaks state={state} />
+      </group>
+    </>
   );
 }
-
-const rnd = (k: number) => {
-  const x = Math.sin(k * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
 
 // light streaks the camera flies through while diving
 function Streaks({ state }: { state: React.RefObject<GalleryState> }) {
@@ -300,16 +369,22 @@ function Streaks({ state }: { state: React.RefObject<GalleryState> }) {
   );
 }
 
-export default function Gallery({ running, ...props }: { covers: string[]; colors: string[]; onReady: () => void; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void; running: boolean }) {
+export default function Gallery({ running, ...props }: { slugs: string[]; covers: string[]; colors: string[]; onReady: () => void; state: React.RefObject<GalleryState>; onOpen: (i: number, rect: DOMRect) => void; onHover: (i: number) => void; running: boolean }) {
+  const [dpr, setDpr] = useState(1.5);
   return (
     <Canvas
       camera={{ position: [0, 0, 0.01], fov: 52, near: 0.01, far: 40 }}
-      dpr={[1, 2]}
+      flat
+      scene={{ environmentIntensity: 0.38 }}
+      dpr={[1, dpr]}
       frameloop={running ? "always" : "never"}
-      gl={{ antialias: true, alpha: true }}
+      gl={{ antialias: true, powerPreference: "high-performance" }}
       onPointerMissed={() => props.onHover(-1)}
     >
-      <Ring {...props} />
+      {/* a slower graphics card gets a softer picture instead of a slower one */}
+      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}>
+        <Ring {...props} />
+      </PerformanceMonitor>
     </Canvas>
   );
 }

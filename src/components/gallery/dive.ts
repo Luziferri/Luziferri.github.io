@@ -18,6 +18,28 @@ export const fillDistance = (aspect: number) => {
 
 const distAt = (dive: number, aspect: number) => RADIUS - dive * (RADIUS - fillDistance(aspect));
 
+// yellow and orange turn to mud when darkened: these two take their air from the picture instead
+const AIR: Record<string, string> = { "#f2d64b": "#2c0a11", "#ff8a5c": "#0f2536" };
+
+/** the air of a project's scene: its own colour, taken down to a dark tone that white text reads on */
+export const deepOf = (hex: string) => {
+  if (AIR[hex]) return AIR[hex];
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const h = d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const l = (max + min) / 2;
+  const s = Math.min(0.62, d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)));
+  const L = 0.1;
+  const f = (k: number) => {
+    const q = (k + h * 2) % 12;
+    return Math.round(255 * (L - s * L * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+
 export type Box = { x: number; y: number; w: number; h: number };
 
 /** where the front panel is on screen at a given dive (1 = covering the screen, 0 = resting in the ring) */
@@ -74,16 +96,26 @@ export const takeBackDive = (): BackDive | undefined => {
   return b;
 };
 
-/** the stand-in: a black field with the cover cropped exactly like the panel's texture */
-export const standIn = (cover: string) => {
+/** the stand-in: a dark field with the cover cropped exactly like the panel's texture */
+export const standIn = (cover: string, ground = "#000") => {
   let el = document.getElementById("back-clone");
-  if (el) return el;
+  if (el) {
+    // left over from a transition that was cut short: stop it and dress it for this one
+    gsap.killTweensOf(el);
+    const field = el.querySelector<HTMLElement>("[data-field]")!;
+    gsap.killTweensOf(field);
+    Object.assign(field.style, { background: ground, opacity: "1" });
+    el.style.opacity = "1";
+    const img = el.querySelector("img")!;
+    if (img.getAttribute("src") !== cover) img.src = cover;
+    return el;
+  }
   el = document.createElement("div");
   el.id = "back-clone";
   Object.assign(el.style, { position: "fixed", inset: "0", zIndex: "40", pointerEvents: "none" });
   const field = document.createElement("div");
   field.dataset.field = "";
-  Object.assign(field.style, { position: "absolute", inset: "0", background: "#000" });
+  Object.assign(field.style, { position: "absolute", inset: "0", background: ground });
   const box = document.createElement("div");
   box.dataset.box = "";
   Object.assign(box.style, { position: "absolute", left: "0", top: "0", overflow: "hidden", willChange: "transform" });
@@ -118,7 +150,7 @@ export const landStandIn = (target: HTMLElement, img: HTMLElement | null): (() =
   };
   gsap.ticker.add(follow);
   gsap.to(field, { opacity: 0, duration: 0.6, ease: "power1.out" });
-  gsap.to(k, {
+  const land = gsap.to(k, {
     t: 1,
     duration: 1.3,
     ease: "expo.inOut",
@@ -129,5 +161,8 @@ export const landStandIn = (target: HTMLElement, img: HTMLElement | null): (() =
       gsap.to(el, { opacity: 0, duration: 0.25, ease: "power1.out", onComplete: () => el.remove() });
     },
   });
-  return () => gsap.ticker.remove(follow);
+  return () => {
+    land.kill();
+    gsap.ticker.remove(follow);
+  };
 };

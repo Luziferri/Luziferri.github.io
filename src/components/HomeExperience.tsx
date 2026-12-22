@@ -3,30 +3,21 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import type { GalleryState } from "./gallery/Gallery";
 import Intro, { introPending } from "./Intro";
+import { plainClick } from "@/lib/click";
 import { useLang, useT } from "@/lib/i18n";
-import { MORPH, panelBox, backBox, diveAt, placeBox, standIn, startBackDive, takeBackDive } from "./gallery/dive";
+import { hasWebgl } from "@/lib/webgl";
+import { MORPH, panelBox, backBox, diveAt, deepOf, placeBox, standIn, startBackDive, takeBackDive } from "./gallery/dive";
 
 const Gallery = dynamic(() => import("./gallery/Gallery"), { ssr: false });
 
 type Item = { slug: string; name: string; kind: string; year: string; tagline: string; cover: string; color: string; en: { kind: string; tagline: string } };
 
-let webglCache: boolean | undefined;
-const hasWebgl = () => {
-  if (webglCache === undefined) {
-    try {
-      const c = document.createElement("canvas");
-      webglCache = !!(c.getContext("webgl2") || c.getContext("webgl"));
-    } catch {
-      webglCache = false;
-    }
-  }
-  return webglCache;
-};
+const wantsStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const noop = () => () => {};
 
 export default function HomeExperience({ items }: { items: Item[] }) {
@@ -34,6 +25,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   const t = useT();
   const lang = useLang();
   const n = items.length;
+  const { slugs, covers, colors } = useMemo(() => ({ slugs: items.map((p) => p.slug), covers: items.map((p) => p.cover), colors: items.map((p) => p.color) }), [items]);
   const state = useRef<GalleryState>({ progress: 0, hover: -1, leaving: -1, reveal: 0, reduced: false, dive: 0 });
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -54,7 +46,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
   // --- scroll -> gallery progress, canvas fade
   useEffect(() => {
-    state.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    state.current.reduced = wantsStill();
     let raf = 0;
     let last = -1;
     let offscreen = false;
@@ -62,7 +54,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     const geom = () => {
       const el = section.current!;
       const top = el.offsetTop;
-      const span = el.offsetHeight - window.innerHeight;
+      const span = Math.max(1, el.offsetHeight - window.innerHeight);
       return { top, span };
     };
     const loop = () => {
@@ -167,7 +159,10 @@ export default function HomeExperience({ items }: { items: Item[] }) {
         document.documentElement.classList.add("is-dragging");
       }
       lastDx = dx;
-      setScroll(down.scroll - dx * (step() / (window.innerWidth * 0.4)));
+      // like the sideways wheel: a drag turns the ring but never pulls the page into "Sobre"
+      const top = section.current!.offsetTop;
+      const end = Math.max(down.scroll, top + step() * (n - 1));
+      setScroll(Math.min(end, Math.max(top, down.scroll - dx * (step() / (window.innerWidth * 0.4)))));
     };
     const onUp = (e: PointerEvent) => {
       if (!down || e.pointerId !== down.id) return;
@@ -208,7 +203,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
     // arrow keys
     const onKey = (e: KeyboardEvent) => {
-      if (!inGallery() || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (!inGallery() || state.current.leaving >= 0 || e.altKey || e.metaKey || e.ctrlKey) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -257,14 +252,15 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     let back = takeBackDive();
     const slug = back?.slug ?? from;
     const i = slug ? items.findIndex((p) => p.slug === slug) : -1;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (i < 0 || location.hash === "#sobre" || reduced || !webgl) {
+    const reduced = wantsStill();
+    // on a fresh load the loader opens the page, even if a project was the last thing seen in this tab
+    if (i < 0 || showIntro || location.hash === "#sobre" || reduced || !webgl) {
       if (clone) gsap.to(clone, { opacity: 0, duration: 0.4, onComplete: () => clone.remove() });
       return;
     }
     back ??= startBackDive(items[i].slug, items[i].cover, null); // browser back button: no click on the project page
     const b = back;
-    const el = standIn(b.cover);
+    const el = standIn(b.cover, deepOf(items[i].color));
     placeBox(el, backBox(b, innerWidth, innerHeight));
     returnTo.current = i;
     const s = state.current;
@@ -316,7 +312,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   // --- intro: text is painted on the first frame and settles within ~1s; panels unfold once textures are in
   useGSAP(
     () => {
-      if (state.current.reduced || showIntro) return;
+      if (wantsStill() || showIntro) return;
       gsap.from(ui.current!.querySelectorAll("[data-intro]"), { yPercent: 60, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.05 });
     },
     { scope: ui },
@@ -364,6 +360,8 @@ export default function HomeExperience({ items }: { items: Item[] }) {
     if (s.leaving >= 0 || dragged.current) return;
     const item = items[i];
     const href = `/projetos/${item.slug}/`;
+    // the browser's back button must return to the gallery, not to a "#sobre" visited before
+    if (location.hash) history.replaceState(null, "", location.pathname);
     if (s.reduced) return router.push(href);
     router.prefetch(href);
     s.leaving = i;
@@ -389,7 +387,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
         duration: 1.05,
         ease: "expo.inOut",
         onComplete: () => {
-          placeBox(standIn(item.cover), { x: 0, y: 0, w: innerWidth, h: innerHeight });
+          placeBox(standIn(item.cover, deepOf(item.color)), { x: 0, y: 0, w: innerWidth, h: innerHeight });
           router.push(href);
         },
       });
@@ -400,7 +398,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
       .timeline({
         onComplete: () => {
           // the panel now covers the screen; a still copy of it, cut exactly like the panel, bridges the route change
-          const bridge = standIn(item.cover);
+          const bridge = standIn(item.cover, deepOf(item.color));
           placeBox(bridge, panelBox(1, innerWidth, innerHeight));
           router.push(href);
           // the project page takes the bridge over and moves it onto its own cover (see ProjectView)
@@ -412,7 +410,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
   // the camera starts further back and pushes into the ring while the panels unfold
   useLayoutEffect(() => {
-    if (!showIntro || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!showIntro || wantsStill()) return;
     state.current.dive = -0.55;
     gsap.set(ui.current!.querySelectorAll("[data-intro]"), { yPercent: 60, opacity: 0 });
     gsap.set(names.current!.querySelectorAll("[data-name]:first-child [data-c]"), { y: "110%" });
@@ -420,11 +418,11 @@ export default function HomeExperience({ items }: { items: Item[] }) {
   }, []);
   const playIn = () => {
     const s = state.current;
-    if (s.reduced) {
+    // asked directly: the loader can call this before the effect that fills `s.reduced`
+    if (wantsStill()) {
       s.reveal = 1;
       s.dive = 0;
-      gsap.set(ui.current!.querySelectorAll("[data-intro]"), { clearProps: "all" });
-      return;
+      return; // nothing was hidden, so there is nothing to bring in
     }
     gsap.to(s, { dive: 0, duration: 2.8, ease: "expo.out" });
     gsap.to(s, { reveal: 1, duration: 2.4, ease: "expo.out", delay: 0.15 });
@@ -436,21 +434,21 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
   return (
     <>
-      {showIntro && <Intro ready={ready || !webgl} start={playIn} />}
+      {showIntro && <Intro ready={ready || !webgl || !running} start={playIn} />}
       {/* transition overlay */}
       <div ref={overlay} className="fixed z-[80] hidden overflow-hidden" aria-hidden>
         <img src={items[0].cover} alt="" className="h-full w-full object-cover" />
       </div>
 
-      <section id="projetos" ref={section} aria-label={t("Projetos", "Work")} style={{ height: `${n * 85 + 15}svh` }} className="relative">
+      <section id="projetos" ref={section} aria-label={t("Projetos", "Work")} style={{ height: webgl ? `${n * 85 + 15}svh` : "100svh" }} className="relative">
         <div ref={stage} className="fixed inset-0 z-0 touch-pan-y select-none">
-          {webgl && <Gallery covers={items.map((p) => p.cover)} colors={items.map((p) => p.color)} onReady={() => {
+          {webgl && <Gallery slugs={slugs} covers={covers} colors={colors} onReady={() => {
                 readyRef.current = true;
                 setReady(true);
               }} state={state} onOpen={open} onHover={hover} running={running} />}
         </div>
 
-        <div ref={ui} className="pointer-events-none sticky top-0 z-10 h-svh">
+        <div ref={ui} className="pointer-events-none sticky top-0 z-10 h-svh [--muted:#b9b7b2]">
           <div ref={intro} className="pointer-events-auto absolute left-[var(--margin)] right-[var(--margin)] top-[calc(var(--margin)+44px)]">
             <div className="overflow-hidden">
               <h1 data-intro className="text-[length:clamp(1.5rem,1rem+1.1vw,2rem)] font-semibold leading-[1.05] tracking-[-0.02em] xl:whitespace-nowrap">
@@ -458,24 +456,25 @@ export default function HomeExperience({ items }: { items: Item[] }) {
               </h1>
             </div>
             <div className="overflow-hidden">
-              <p data-intro className="mt-1.5 max-w-[60ch] text-[length:var(--step-small)] text-[var(--muted)]">
-                {t("Aplicações desenhadas e desenvolvidas de raiz, do conceito à publicação.", "Applications designed and built from the ground up, from concept to release.")}
+              <p data-intro className="[@media(max-height:500px)]:hidden mt-1.5 max-w-[60ch] text-[length:var(--step-small)] text-[var(--muted)]">
+                {t("Desenho e desenvolvimento de aplicações, do conceito à publicação.", "Application design and development, from concept to release.")}
               </p>
             </div>
           </div>
 
           {/* fallback without WebGL: a plain list of covers */}
           {!webgl && (
-            <div className="pointer-events-auto absolute inset-x-[var(--margin)] top-[30%] grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="pointer-events-auto absolute inset-x-[var(--margin)] top-[24%] grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3">
               {items.map((p) => (
                 <Link key={p.slug} href={`/projetos/${p.slug}/`}>
-                  <img src={p.cover} alt={p.name} className="aspect-[16/10] w-full object-cover" />
+                  <img src={p.cover} alt={p.name} className="aspect-[16/10] max-h-[27svh] w-full object-cover" />
+                  <p className="mt-2 font-semibold">{p.name}</p>
                 </Link>
               ))}
             </div>
           )}
 
-          <div className="absolute bottom-[var(--margin)] left-[var(--margin)] right-[var(--margin)] flex items-end justify-between gap-6">
+          <div className={`absolute bottom-[var(--margin)] left-[var(--margin)] right-[var(--margin)] items-end justify-between gap-6 ${webgl ? "flex" : "hidden"}`}>
             <div className="min-w-0">
               {/* phones: where you are in the ring, and that it swipes */}
               <div data-intro className="pointer-events-auto mb-4 flex items-center gap-3 md:hidden">
@@ -494,7 +493,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
                   <span>{current.year}</span>
                 </p>
               </div>
-              <div ref={names} className="relative h-[0.9em] title-fit leading-[0.9] md:text-[length:min(var(--step-mega),8.6vw)]">
+              <div ref={names} className="relative h-[0.9em] title-fit leading-[0.9] [@media(max-height:500px)]:!text-[15svh] md:text-[length:min(var(--step-mega),8.6vw)]">
                 {items.map((p, i) => (
                   <Link
                     key={p.slug}
@@ -505,6 +504,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
                     className={`display absolute left-0 top-0 flex overflow-hidden whitespace-nowrap ${i === active ? "pointer-events-auto" : "pointer-events-none"}`}
                     style={{ visibility: i === 0 ? "visible" : "hidden" }}
                     onClick={(e) => {
+                      if (!plainClick(e)) return;
                       e.preventDefault();
                       open(i);
                     }}
@@ -518,15 +518,16 @@ export default function HomeExperience({ items }: { items: Item[] }) {
                 ))}
               </div>
               <div className="overflow-hidden">
-                <p data-intro className="mt-4 max-w-[34ch] text-[length:var(--step-body)]">
+                <p data-intro className="[@media(max-height:500px)]:hidden mt-4 max-w-[34ch] text-[length:var(--step-body)]">
                   {current.tagline}
                 </p>
               </div>
-              <div data-intro className="mt-6">
+              <div data-intro className="[@media(max-height:500px)]:mt-4 mt-6">
                 <Link
                   href={`/projetos/${current.slug}/`}
                   className="btn pointer-events-auto"
                   onClick={(e) => {
+                    if (!plainClick(e)) return;
                     e.preventDefault();
                     open(active);
                   }}
@@ -545,6 +546,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
                       aria-current={i === active ? "true" : undefined}
                       className={`group/i inline-flex items-center gap-2 transition-colors hover:text-[var(--ink)] ${i === active ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}
                       onClick={(e) => {
+                        if (!plainClick(e)) return;
                         e.preventDefault();
                         if (i === active) open(i);
                         else goTo(i);
@@ -559,7 +561,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
             </div>
           </div>
 
-          <div data-intro className="absolute bottom-[var(--margin)] left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 md:flex">
+          <div data-intro className={`absolute bottom-[var(--margin)] left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 ${webgl ? "md:flex" : ""}`}>
             <div className="pointer-events-auto flex items-center gap-4">
               <button type="button" onClick={() => goTo(active - 1)} disabled={active === 0} aria-label={t("Projeto anterior", "Previous project")} className="nav-arrow">
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
