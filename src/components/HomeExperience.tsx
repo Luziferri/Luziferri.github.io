@@ -464,7 +464,7 @@ export default function HomeExperience({ items }: { items: Item[] }) {
 
           {/* fallback without WebGL: a plain list of covers */}
           {!webgl && (
-            <div className="pointer-events-auto absolute inset-x-[var(--margin)] top-[24%] grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3">
+            <div className="pointer-events-auto absolute inset-x-[var(--margin)] top-[24%] grid grid-cols-3 gap-x-3 gap-y-5 md:grid-cols-4">
               {items.map((p) => (
                 <Link key={p.slug} href={`/projetos/${p.slug}/`}>
                   <img src={p.cover} alt={p.name} className="aspect-[16/10] max-h-[27svh] w-full object-cover" />

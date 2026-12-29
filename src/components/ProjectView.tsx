@@ -293,7 +293,7 @@ export default function ProjectView({ project, others }: { project: Project; oth
             {t("Voltar à galeria", "Back to the gallery")}
           </Link>
         </div>
-        <ul className="mt-8 grid grid-cols-2 gap-[var(--margin)] md:grid-cols-5">
+        <ul className="mt-8 grid grid-cols-2 gap-[var(--margin)] md:grid-cols-6">
           {others.map((o) => (
             <li key={o.slug}>
               <Link

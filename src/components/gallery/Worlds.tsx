@@ -835,12 +835,172 @@ function Notes({ index, icons, ...refs }: WorldProps & { icons: string[] }) {
   );
 }
 
+// --- MovieLine: the dice of the board game rolls by itself, among die-cut stickers for the album ------------------------
+
+const NAVY = "#141f5c";
+const DIE: Spot = { th: -0.49, y: 0.62, r: 5.2, size: 0.92, delay: 0, phase: 0 };
+const STICKERS: Spot[] = [
+  { th: 0.5, y: 0.5, r: 5, size: 1.05, delay: 0.15, phase: 0.2 },
+  { th: 0.43, y: 1.8, r: 6.8, size: 0.95, delay: 0.35, phase: 0.6 },
+  { th: -0.385, y: 2.2, r: 7.2, size: 0.72, delay: 0.5, phase: 0.4 },
+  { th: 0.4, y: -0.7, r: 5.5, size: 0.52, delay: 0.55, phase: 0.9 },
+  { th: -0.4, y: -0.55, r: 6.2, size: 0.62, delay: 0.4, phase: 0.7 },
+];
+
+/** a drawing with the white edge of a die-cut sticker: its own outline, painted white all around it */
+const sticker = (paint: (c: CanvasRenderingContext2D) => void) =>
+  drawn(512, 512, (c) => {
+    const art = document.createElement("canvas");
+    art.width = art.height = 512;
+    const a = art.getContext("2d")!;
+    a.lineCap = a.lineJoin = "round";
+    paint(a);
+    const edge = document.createElement("canvas");
+    edge.width = edge.height = 512;
+    const e = edge.getContext("2d")!;
+    e.drawImage(art, 0, 0);
+    e.globalCompositeOperation = "source-in";
+    e.fillStyle = "#fff";
+    e.fillRect(0, 0, 512, 512);
+    for (let k = 0; k < 40; k++) c.drawImage(edge, Math.cos((k / 40) * Math.PI * 2) * 17, Math.sin((k / 40) * Math.PI * 2) * 17);
+    c.drawImage(art, 0, 0);
+  });
+const box = (c: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number, r: number) => {
+  c.fillStyle = color;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+};
+const disc = (c: CanvasRenderingContext2D, color: string, x: number, y: number, r: number) => box(c, color, x - r, y - r, r * 2, r * 2, r);
+const poly = (c: CanvasRenderingContext2D, color: string, points: number[][]) => {
+  c.fillStyle = color;
+  c.beginPath();
+  for (const [x, y] of points) c.lineTo(x, y);
+  c.closePath();
+  c.fill();
+};
+const stroke = (c: CanvasRenderingContext2D, width: number, points: number[][]) => {
+  c.strokeStyle = NAVY;
+  c.lineWidth = width;
+  c.beginPath();
+  for (const [x, y] of points) c.lineTo(x, y);
+  c.stroke();
+};
+const square = (color: string, text: string, size: number) => (c: CanvasRenderingContext2D) => {
+  box(c, color, 60, 60, 392, 392, 6);
+  c.fillStyle = NAVY;
+  c.font = `italic 900 ${size}px Archivo, system-ui, sans-serif`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, 250, 266);
+};
+const ALBUM: ((c: CanvasRenderingContext2D) => void)[] = [
+  // television
+  (c) => {
+    stroke(c, 20, [[170, 50], [250, 150], [345, 60]]);
+    stroke(c, 22, [[140, 410], [120, 455]]);
+    stroke(c, 22, [[372, 410], [392, 455]]);
+    box(c, "#43c8b8", 50, 150, 412, 270, 34);
+    box(c, NAVY, 88, 188, 260, 194, 18);
+    poly(c, "#fff", [[184, 234], [184, 336], [268, 285]]);
+    disc(c, NAVY, 405, 232, 24);
+    disc(c, NAVY, 405, 304, 24);
+  },
+  // film camera
+  (c) => {
+    stroke(c, 22, [[215, 330], [130, 460]]);
+    stroke(c, 22, [[225, 330], [225, 465]]);
+    stroke(c, 22, [[235, 330], [320, 460]]);
+    poly(c, "#e0001b", [[340, 270], [450, 205], [450, 355]]);
+    box(c, NAVY, 90, 215, 270, 130, 16);
+    for (const x of [140, 290]) {
+      disc(c, "#6cb0ff", x, 135, 72);
+      disc(c, NAVY, x, 135, 24);
+    }
+  },
+  // arcade machine
+  (c) => {
+    poly(c, "#a3da47", [[130, 50], [382, 50], [382, 150], [352, 170], [352, 260], [410, 310], [380, 460], [132, 460], [102, 310], [160, 260], [160, 170], [130, 150]]);
+    box(c, NAVY, 165, 82, 182, 44, 6);
+    box(c, NAVY, 178, 168, 156, 96, 6);
+    for (const [x, y] of [[238, 190], [254, 190], [222, 206], [238, 206], [254, 206], [270, 206], [222, 222], [270, 222]]) box(c, "#fff", x, y, 17, 17, 0);
+    stroke(c, 12, [[180, 345], [180, 305]]);
+    disc(c, "#e0001b", 180, 298, 21);
+    disc(c, "#fff", 270, 325, 15);
+    disc(c, "#fff", 318, 325, 15);
+  },
+  square("#ff9d47", "?", 330),
+  square("#ff8fb0", "1994", 128),
+];
+
+// pips of a dice, in the order of the faces of a box: opposite faces add up to seven
+const PIPS = [1, 6, 2, 5, 3, 4];
+const pips = (n: number) =>
+  drawn(256, 256, (c) => {
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, 256, 256);
+    const [a, m, b] = [66, 128, 190];
+    const at = [...(n % 2 ? [[m, m]] : []), ...(n > 1 ? [[a, a], [b, b]] : []), ...(n > 3 ? [[a, b], [b, a]] : []), ...(n === 6 ? [[a, m], [b, m]] : [])];
+    for (const [x, y] of at) disc(c, NAVY, x, y, 25);
+  });
+const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)];
+const turn = new THREE.Quaternion();
+const ROLL = 2.6; // seconds between rolls
+
+function Stickers({ index, ...refs }: WorldProps) {
+  const die = useRef<THREE.Group>(null);
+  const cube = useRef<THREE.Mesh>(null);
+  const group = useRef<THREE.Group>(null);
+  const roll = useRef({ n: 0, rest: new THREE.Quaternion() });
+  const aspect = useAspect();
+  const { geo, faces, sheet, art } = useMemo(() => ({ geo: new RoundedBoxGeometry(1, 1, 1, 5, 0.13), faces: PIPS.map(pips), sheet: new THREE.PlaneGeometry(1, 1), art: ALBUM.map(sticker) }), []);
+  useFrame(({ clock }) => {
+    const v = view(index, refs, clock.elapsedTime, aspect);
+    const k = place(die.current!, v, DIE, 0.08);
+    die.current!.rotation.set(0.5 - v.my * 0.3, 0.62 + v.mx * 0.6 + (1 - k) * 4, 0.12);
+    // it tips over one edge at a time, then rests: the numbers can be read
+    const n = Math.floor(v.t / ROLL);
+    const r = roll.current;
+    if (n !== r.n) {
+      r.rest.premultiply(turn.setFromAxisAngle(AXES[r.n % 2], Math.PI / 2));
+      r.n = n;
+    }
+    const f = smoothstep((v.t / ROLL) % 1, 0.62, 1);
+    cube.current!.quaternion.copy(r.rest).premultiply(turn.setFromAxisAngle(AXES[n % 2], (f * Math.PI) / 2));
+    cube.current!.position.y = Math.sin(f * Math.PI) * 0.22;
+    group.current!.children.forEach((o, i) => {
+      const pop = place(o, v, STICKERS[i], 0.1);
+      const side = STICKERS[i].th < 0 ? 1 : -1;
+      o.rotation.set(-v.my * 0.35, side * 0.38 + v.mx * 0.6 + (1 - pop) * 3, side * 0.1 + Math.sin(v.t * 0.5 + i * 2) * 0.07);
+    });
+  });
+  return (
+    <>
+      <group ref={die}>
+        <mesh ref={cube} geometry={geo}>
+          {faces.map((map, i) => (
+            <meshStandardMaterial key={i} attach={`material-${i}`} map={map} roughness={0.35} />
+          ))}
+        </mesh>
+      </group>
+      <group ref={group}>
+        {art.map((map, i) => (
+          <mesh key={i} geometry={sheet}>
+            <meshStandardMaterial map={map} alphaTest={0.5} side={THREE.DoubleSide} roughness={0.55} />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
+}
+
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const media = (p: string) => `${BASE}/media/${p}`;
 
 /** the objects of one project; a project without a scene of its own simply has its colour and the floor */
 export function World({ slug, ...p }: WorldProps & { slug: string }) {
   if (slug === "snowglade") return <Snow {...p} />;
+  if (slug === "movieline") return <Stickers {...p} />;
   if (slug === "pocketbook") return <Cards {...p} />;
   if (slug === "lecturenote") return <Lecture {...p} icon={media("lecturenote/icon.png")} />;
   if (slug === "erp-stock") return <Boxes {...p} />;

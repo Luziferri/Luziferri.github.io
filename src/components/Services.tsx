@@ -33,6 +33,12 @@ const SERVICES: Service[] = [
     projects: ["pocketbook"],
   },
   {
+    pt: ["Jogos em tempo real", "Jogos no browser com 3D e vários ecrãs ligados: a TV mostra, os telemóveis comandam."],
+    en: ["Real-time games", "Browser games with 3D and several screens in sync: the TV shows, the phones control."],
+    stack: "TypeScript, Three.js, Socket.IO",
+    projects: ["movieline"],
+  },
+  {
     pt: ["Extensões de browser", "Extensões para o Chrome, publicadas na Chrome Web Store e usadas todos os dias."],
     en: ["Browser extensions", "Chrome extensions, published on the Chrome Web Store and used every day."],
     stack: "JavaScript, Manifest V3",
@@ -102,7 +108,7 @@ export default function Services() {
         <div className="px-[var(--margin)] lg:order-1">
           <div className="pt-16 lg:pt-[clamp(120px,14vw,200px)]">
             <SplitReveal as="h2" id="servicos-h" onScroll text={t("O que faço", "What I do")} className="display text-[clamp(2.6rem,6.4vw,7rem)]" />
-            <p className="mt-6 max-w-[34ch] text-[length:var(--step-lead)] leading-[1.25]">{t("Cinco tipos de trabalho, cada um com uma app publicada que o prova.", "Five kinds of work, each backed by a published app.")}</p>
+            <p className="mt-6 max-w-[34ch] text-[length:var(--step-lead)] leading-[1.25]">{t("Seis tipos de trabalho, cada um com uma app publicada que o prova.", "Six kinds of work, each backed by a published app.")}</p>
           </div>
           <ul ref={list}>
             {SERVICES.map((s, i) => {

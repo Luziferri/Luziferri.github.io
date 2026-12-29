@@ -19,7 +19,7 @@ export const fillDistance = (aspect: number) => {
 const distAt = (dive: number, aspect: number) => RADIUS - dive * (RADIUS - fillDistance(aspect));
 
 // yellow and orange turn to mud when darkened: these two take their air from the picture instead
-const AIR: Record<string, string> = { "#f2d64b": "#2c0a11", "#ff8a5c": "#0f2536" };
+const AIR: Record<string, string> = { "#f2d64b": "#2c0a11", "#ff8a5c": "#0f2536", "#8fd3f2": "#1a1458" };
 
 /** the air of a project's scene: its own colour, taken down to a dark tone that white text reads on */
 export const deepOf = (hex: string) => {
